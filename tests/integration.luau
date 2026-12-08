@@ -1,0 +1,149 @@
+-- Pruebas sobre el artefacto real de Rojo, sin arrancar Roblox Studio.
+-- selene: allow(incorrect_standard_library_use)
+local fs = require("@lune/fs")
+-- selene: allow(incorrect_standard_library_use)
+local roblox = require("@lune/roblox")
+
+local place = roblox.deserializePlace(fs.readFile("DoomDriving.rbxlx"))
+local checked = 0
+
+local function check(condition: boolean, message: string)
+	assert(condition, message)
+	checked += 1
+end
+
+local function resolve(root, path: string)
+	local current = root
+	for name in path:gmatch("[^%.]+") do
+		current = if name == "Parent" then current.Parent else current:FindFirstChild(name)
+		assert(current, `No se puede resolver {path}`)
+	end
+	return current
+end
+
+local mounts = {
+	{ directory = "src/server", path = "ServerScriptService.Server", class = "Script" },
+	{ directory = "src/client", path = "StarterPlayer.StarterPlayerScripts.Client", class = "LocalScript" },
+	{ directory = "src/shared", path = "ReplicatedStorage.Shared", class = "Folder" },
+}
+
+local scripts = {}
+local function verifyDirectory(directory: string, instance)
+	for _, entry in fs.readDir(directory) do
+		local path = directory .. "/" .. entry
+		if fs.isDir(path) then
+			local child = instance:FindFirstChild(entry)
+			assert(child, `Carpeta no incluida en Rojo: {path}`)
+			verifyDirectory(path, child)
+		elseif entry:match("%.luau$") or entry:match("%.lua$") then
+			local stem = entry:gsub("%.luau?$", "")
+			local class = "ModuleScript"
+			if stem:match("%.server$") then
+				class = "Script"
+				stem = stem:gsub("%.server$", "")
+			elseif stem:match("%.client$") then
+				class = "LocalScript"
+				stem = stem:gsub("%.client$", "")
+			end
+			local target = if stem == "init" then instance else instance:FindFirstChild(stem)
+			assert(target, `Script no incluido en Rojo: {path}`)
+			check(target.ClassName == class, `Clase incorrecta para {path}: {target.ClassName}`)
+			check(
+				target.Source:gsub("\r\n", "\n") == fs.readFile(path):gsub("\r\n", "\n"),
+				`El contenido construido no coincide con {path}`
+			)
+			check(not scripts[target], `Dos archivos se corresponden con {target:GetFullName()}`)
+			scripts[target] = path
+		end
+	end
+end
+
+for _, mount in mounts do
+	local instance = resolve(place, mount.path)
+	check(instance.ClassName == mount.class, `Montaje incorrecto: {mount.path}`)
+	verifyDirectory(mount.directory, instance)
+end
+
+local configModule = resolve(place, "ReplicatedStorage.Shared.Config")
+local configLoader = assert(loadstring(configModule.Source, "Config"))
+getfenv(configLoader).Enum = roblox.Enum
+local config = configLoader()
+
+for instance, path in scripts do
+	-- Contratos estáticos de las rutas require actualmente usadas por el juego.
+	-- No es un parser general de Luau: cubre script.* y ReplicatedStorage.*.
+	for expression in instance.Source:gmatch("require%(([%w_%.]+)%)") do
+		local target
+		if expression:match("^script%.") then
+			target = resolve(instance, expression:sub(8))
+		elseif expression:match("^ReplicatedStorage%.") then
+			target = resolve(place, expression)
+		else
+			error(`Ruta require no cubierta por la validación en {path}: {expression}`)
+		end
+		check(target:IsA("ModuleScript"), `require no apunta a un ModuleScript: {path}: {expression}`)
+	end
+	for key in instance.Source:gmatch("Config%.([%w_]+)") do
+		check(config[key] ~= nil, `Config.{key} no existe, usado por {path}`)
+	end
+end
+
+for _, instance in place:GetDescendants() do
+	if instance:IsA("LuaSourceContainer") then
+		check(scripts[instance] ~= nil, `Script inesperado en el artefacto: {instance:GetFullName()}`)
+	end
+end
+
+-- Compatibilidad de los mensajes actuales del servidor con el HUD del cliente.
+local raceSource = resolve(place, "ServerScriptService.Server.Race").Source
+local clientSource = resolve(place, "StarterPlayer.StarterPlayerScripts.Client").Source
+local sent = {}
+local handled = {}
+for kind in raceSource:gmatch('raceEvent:FireClient%(player, "([^"]+)"') do
+	sent[kind] = true
+end
+for kind in clientSource:gmatch('kind == "([^"]+)"') do
+	handled[kind] = true
+end
+for _, kind in { "Checkpoint", "Finish", "Respawn" } do
+	check(sent[kind] == true, `El servidor ya no emite el mensaje requerido: {kind}`)
+	check(handled[kind] == true, `El cliente ya no maneja el mensaje requerido: {kind}`)
+end
+for kind in sent do
+	check(handled[kind] == true, `Mensaje del servidor sin manejador en el cliente: {kind}`)
+end
+for kind in handled do
+	check(sent[kind] == true, `El cliente espera un mensaje que el servidor no emite: {kind}`)
+end
+
+-- Ejecuta el módulo de checkpoints incluido en el build (incluidos sus self-checks).
+local rulesModule = resolve(place, "ServerScriptService.Server.CheckpointRules")
+local rules = assert(loadstring(rulesModule.Source, "CheckpointRules"))()
+local expected = 1
+local lastTime = 0
+local minGaps = { 2, 3, 2 }
+local function touch(index: number, now: number): boolean
+	if not rules.isValid(expected, lastTime, index, now, minGaps[expected]) then
+		return false
+	end
+	expected += 1
+	lastTime = now
+	return true
+end
+
+check(not touch(2, 10), "No debe permitir saltar el primer checkpoint")
+check(not touch(1, 1), "No debe permitir llegar demasiado rápido")
+check(touch(1, 2), "Debe aceptar el primer checkpoint justo en el límite")
+check(not touch(1, 4), "No debe permitir repetir un checkpoint")
+check(not touch(2, 4.99), "No debe aceptar el segundo checkpoint antes del tiempo mínimo")
+check(touch(2, 5), "Debe aceptar el segundo checkpoint")
+check(touch(3, 7), "Debe aceptar la meta después de todos los checkpoints")
+check(expected == 4, "La secuencia debe completar los tres checkpoints")
+
+-- Respawn: conserva el siguiente checkpoint y reinicia el tiempo del tramo.
+expected = 2
+lastTime = 20
+check(not touch(2, 22), "Respawn no debe permitir saltarse el tiempo mínimo")
+check(touch(2, 23), "Debe permitir continuar la carrera tras respawn")
+
+print(`Integración correcta: {checked} comprobaciones`)

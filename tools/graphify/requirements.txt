@@ -1,0 +1,4 @@
+# Paquete oficial de https://github.com/Graphify-Labs/graphify (doble y).
+graphifyy==0.1.15
+# Evita que pip seleccione versiones antiguas incompatibles de graspologic.
+graspologic==3.4.4

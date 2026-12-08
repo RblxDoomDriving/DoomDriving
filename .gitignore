@@ -15,3 +15,10 @@ Thumbs.db
 *.blend
 *.blend1
 *.fbx
+
+# Herramientas y resultados locales de Graphify
+.venv-graphify*/
+.claude/skills/graphify/
+graphify-out/
+.graphify*
+__pycache__/

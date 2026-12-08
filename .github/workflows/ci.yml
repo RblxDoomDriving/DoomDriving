@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validar y construir
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar herramientas de rokit.toml
+        uses: CompeyDev/setup-rokit@1d9390883f7ebce19d48f5b8d006e11d387c92ab # v0.2.1
+
+      - name: Comprobar formato
+        run: stylua --check src tests
+
+      - name: Analizar código Luau
+        run: selene src tests
+
+      - name: Construir lugar con Rojo
+        run: rojo build default.project.json --output DoomDriving.rbxlx
+
+      - name: Validar integración del lugar construido
+        run: lune run tests/integration
+
+      - name: Guardar lugar generado
+        uses: actions/upload-artifact@v4
+        with:
+          name: DoomDriving-${{ github.sha }}
+          path: DoomDriving.rbxlx
+          if-no-files-found: error
+          retention-days: 7

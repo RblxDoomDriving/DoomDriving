@@ -1,0 +1,3 @@
+# Coherente con stylua.toml tanto en Windows como en el runner Linux.
+*.luau text eol=lf
+*.lua text eol=lf
