@@ -1,107 +1,165 @@
 --!strict
--- shortcut: coche provisional de bloques y constraints, sin suspensión; se sustituye por el modelo de Blender.
--- Ruedas traseras con motor (HingeConstraint Motor), delanteras con dirección (Servo). El cliente las mueve (Drive).
+-- Coche del jugador: copia de la plantilla Racing de Roblox (ServerStorage.Templates.PlayerCar), con su
+-- suspensión, freno de mano (Espacio) y scripts propios. Aquí se colocan, se ajustan sus atributos según las
+-- mejoras y se apagan al perder. Sin nitro, sin salir del coche y sin cambiar de cámara (siempre primera persona).
+local Players = game:GetService("Players")
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
-local Config = require(ReplicatedStorage.Shared.Config)
+local Stats = require(ReplicatedStorage.Shared.Stats)
+local Tune = require(ReplicatedStorage.Shared.Tune)
 
 local Vehicles = {}
 
-local R = Config.WHEEL_RADIUS
-local WHEEL_GRIP = PhysicalProperties.new(0.7, 2, 0, 100, 1)
-local UPRIGHT = CFrame.Angles(0, 0, math.rad(90)) -- gira el eje de la attachment de X a Y (eje de dirección)
+local MPH = 3600 / 5280 -- studs/s -> mph: la plantilla cuenta 1 stud = 1 pie
+local carStats: { [Model]: Stats.Computed } = setmetatable({}, { __mode = "k" }) :: any
 
--- Posición local de cada rueda. El frente del coche es -Z local (LookVector).
-local WHEELS = {
-	{ name = "FL", offset = Vector3.new(-5, -1, -5), front = true },
-	{ name = "FR", offset = Vector3.new(5, -1, -5), front = true },
-	{ name = "RL", offset = Vector3.new(-5, -1, 5), front = false },
-	{ name = "RR", offset = Vector3.new(5, -1, 5), front = false },
-}
-
-local function newPart(model: Model, name: string, size: Vector3, cf: CFrame, color: Color3): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Size = size
-	p.CFrame = cf
-	p.Color = color
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = model
-	return p
+local function template(): Model
+	local templates = ServerStorage:FindFirstChild("Templates")
+	local car = if templates then templates:FindFirstChild("PlayerCar") else nil
+	assert(
+		car and car:IsA("Model"),
+		"[DoomDriving] Falta ServerStorage.Templates.PlayerCar (coche de la plantilla Racing)"
+	)
+	return car
 end
 
-local function attach(part: BasePart, cf: CFrame): Attachment
-	local a = Instance.new("Attachment")
-	a.CFrame = cf
-	a.Parent = part
-	return a
+function Vehicles.seatOf(car: Model): VehicleSeat?
+	return car:FindFirstChild("DriverSeat") :: VehicleSeat?
 end
 
-local function hinge(model: Model, name: string, a0: Attachment, a1: Attachment): HingeConstraint
-	local h = Instance.new("HingeConstraint")
-	h.Name = name
-	h.Attachment0 = a0
-	h.Attachment1 = a1
-	h.Parent = model
-	return h
-end
-
--- Crea el coche de `player` con las ruedas apoyadas en `ground` y el frente hacia ground.LookVector.
-function Vehicles.spawn(player: Player, ground: CFrame): Model
-	local model = Instance.new("Model")
-	model.Name = `{player.Name}_Car`
-	model:SetAttribute("OwnerUserId", player.UserId)
-
-	local base = ground * CFrame.new(0, R + 1.5, 0)
-	local chassis = newPart(model, "Chassis", Vector3.new(8, 1.5, 14), base, Color3.fromRGB(200, 40, 40))
-	model.PrimaryPart = chassis
-
-	local seat = Instance.new("VehicleSeat")
-	seat.Name = "Seat"
-	seat.Size = Vector3.new(2, 1, 2)
-	seat.HeadsUpDisplay = false -- su velocímetro no lee nuestra velocidad
-	seat.CFrame = base * CFrame.new(-1.5, 1.25, 0) -- conductor a la izquierda
-	seat.Parent = model
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = chassis
-	weld.Part1 = seat
-	weld.Parent = seat
-
-	for _, w in WHEELS do
-		local at = CFrame.new(w.offset)
-		local wheel =
-			newPart(model, `Wheel{w.name}`, Vector3.new(1.5, R * 2, R * 2), base * at, Color3.new(0.1, 0.1, 0.1))
-		wheel.Shape = Enum.PartType.Cylinder -- el eje del cilindro es X: gira como una rueda
-		wheel.CustomPhysicalProperties = WHEEL_GRIP
-		local wheelAtt = attach(wheel, CFrame.identity)
-
-		if w.front then
-			-- Mangueta invisible: gira en vertical (dirección) y la rueda gira libre sobre ella.
-			local knuckle = newPart(model, `Knuckle{w.name}`, Vector3.one, base * at, Color3.new())
-			knuckle.Transparency = 1
-			knuckle.CanCollide = false
-			local steer = hinge(model, `Steer{w.name}`, attach(chassis, at * UPRIGHT), attach(knuckle, UPRIGHT))
-			steer.ActuatorType = Enum.ActuatorType.Servo
-			steer.ServoMaxTorque = 50000
-			steer.AngularSpeed = 8
-			hinge(model, `Axle{w.name}`, attach(knuckle, CFrame.identity), wheelAtt)
-		else
-			local motor = hinge(model, `Motor{w.name}`, attach(chassis, at), wheelAtt)
-			motor.ActuatorType = Enum.ActuatorType.Motor
-			motor.MotorMaxTorque = Config.COAST_TORQUE
-			motor.MotorMaxAcceleration = Config.MOTOR_ACCEL
+-- Pone el coche sobre `ground` (posición en el asfalto, frente hacia LookVector) con las ruedas apoyadas.
+function Vehicles.place(car: Model, ground: CFrame)
+	car:PivotTo(ground)
+	local box, size = car:GetBoundingBox()
+	local bottom = box.Position.Y - size.Y / 2
+	car:PivotTo(ground + Vector3.new(0, ground.Position.Y - bottom + 0.3, 0))
+	for _, part in car:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.AssemblyLinearVelocity = Vector3.zero
+			part.AssemblyAngularVelocity = Vector3.zero
 		end
 	end
+end
 
-	model.Parent = workspace
+-- Velocidad punta (studs/s) que el servidor acepta.
+function Vehicles.topSpeed(stats: Stats.Computed): number
+	return stats.maxSpeed * Tune.v.CAR_SPEED_MULT
+end
+
+-- Mejoras y ajustes -> atributos de la plantilla (su Controller los lee al cambiar).
+-- Sin vidas (atributo Disabled): velocidades casi 0, el coche frena. 0 exacto divide por cero en la plantilla.
+function Vehicles.applyStats(car: Model, newStats: Stats.Computed?)
+	local stats = newStats or carStats[car]
+	if not stats then
+		return
+	end
+	carStats[car] = stats
+	local engine = car:FindFirstChild("Engine")
+	local steering = car:FindFirstChild("Steering")
+	local wheels = car:FindFirstChild("Wheels")
+	if not engine or not steering or not wheels then
+		return
+	end
+	local speed = stats.maxSpeed * Tune.v.CAR_SPEED_MULT
+	local off = car:GetAttribute("Disabled") == true
+	local mph = if off then 0.01 else speed * MPH
+	car:SetAttribute("MaxSpeed", speed) -- para el FOV y las líneas de velocidad del cliente
+	engine:SetAttribute("forwardMaxSpeed", mph)
+	engine:SetAttribute("reverseMaxSpeed", if off then 0.01 else math.min(mph * 0.45, 30))
+	engine:SetAttribute("nitroMaxSpeed", mph)
+	engine:SetAttribute("nitroTime", 0) -- el nitro se gasta al instante: no existe
+	engine:SetAttribute("acceleration", Tune.v.CAR_ACCEL)
+	steering:SetAttribute("steeringReduction", math.max(0, Tune.v.CAR_STEER - stats.steerAssist))
+	wheels:SetAttribute("staticFriction", Tune.v.CAR_GRIP)
+	wheels:SetAttribute("kineticFriction", Tune.v.CAR_GRIP * 0.8)
+end
+
+-- Crea el coche de `player` sobre `ground`.
+function Vehicles.spawn(player: Player, ground: CFrame, stats: Stats.Computed): Model
+	local car = template():Clone()
+	car.Name = `{player.Name}_Car`
+	local chassis = car:FindFirstChild("Chassis") :: BasePart
+	car.PrimaryPart = chassis
+	chassis:AddTag("PlayerCar")
+	car:SetAttribute("owner", player.UserId) -- plantilla: solo el dueño puede subirse
+	car:SetAttribute("OwnerUserId", player.UserId)
+	car:SetAttribute("Disabled", false)
+	local inputs = car:FindFirstChild("Inputs")
+	if inputs then
+		-- Salir (E, que aquí es "like"), nitro y cambiar de cámara: a teclas que nadie pulsa
+		inputs:SetAttribute("keyboardExitKeyCode", Enum.KeyCode.F13)
+		inputs:SetAttribute("keyboardNitroKeyCode", Enum.KeyCode.F14)
+		inputs:SetAttribute("keyboardCycleCameraModeKeyCode", Enum.KeyCode.F15)
+		for _, name in { "gamepadExitKeyCode", "gamepadNitroKeyCode", "gamepadCycleCameraModeKeyCode" } do
+			inputs:SetAttribute(name, Enum.KeyCode.Unknown)
+		end
+	end
+	-- Teclado de la plantilla -> el nuestro (volante y palanca con ratón; A/D quedan para el móvil)
+	local inputModule = car:FindFirstChild("Input", true)
+	local original = if inputModule then inputModule:FindFirstChild("KeyboardAndMouse") else nil
+	if inputModule and original then
+		local replacement = (ReplicatedStorage.Shared.CarKeyboard :: ModuleScript):Clone()
+		replacement.Name = "KeyboardAndMouse"
+		original:Destroy()
+		replacement.Parent = inputModule
+	end
+	local color = Color3.fromHSV(math.random(), 0.8, 0.95)
+	for _, part in car:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CollisionGroup = "Car"
+			if part:HasTag("Recolor") then
+				part.Color = color
+			end
+		end
+	end
+	Vehicles.applyStats(car, stats)
+	car:GetAttributeChangedSignal("Disabled"):Connect(function()
+		Vehicles.applyStats(car)
+	end)
+
+	Vehicles.place(car, ground)
+	car.Parent = workspace
 	-- El cliente simula su coche (sin lag); el servidor solo valida resultados.
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") and part:CanSetNetworkOwnership() then
-			part:SetNetworkOwner(player)
+	if chassis:CanSetNetworkOwnership() then
+		chassis:SetNetworkOwner(player)
+	end
+	return car
+end
+
+-- Grupos de colisión de la plantilla: el personaje no choca con los coches (va sentado dentro) y las
+-- piezas del coche no chocan entre sí (ruedas contra guardabarros).
+function Vehicles.start()
+	for _, name in { "Car", "Character" } do
+		pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, name)
+	end
+	PhysicsService:CollisionGroupSetCollidable("Car", "Car", false)
+	PhysicsService:CollisionGroupSetCollidable("Character", "Character", false)
+	PhysicsService:CollisionGroupSetCollidable("Car", "Character", false)
+
+	local function onCharacter(character: Model)
+		for _, d in character:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.CollisionGroup = "Character"
+			end
+		end
+		character.DescendantAdded:Connect(function(d)
+			if d:IsA("BasePart") then
+				d.CollisionGroup = "Character"
+			end
+		end)
+	end
+	local function onPlayer(player: Player)
+		player.CharacterAdded:Connect(onCharacter)
+		if player.Character then
+			onCharacter(player.Character)
 		end
 	end
-	return model
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, player in Players:GetPlayers() do
+		onPlayer(player)
+	end
 end
 
 return Vehicles
