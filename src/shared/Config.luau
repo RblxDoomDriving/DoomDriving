@@ -12,7 +12,6 @@ local Config = {
 	MAX_STEER = 45, -- grados (solo visual: las ruedas delanteras)
 	TURN_RATE = 2.5, -- rad/s de giro del coche con A/D a fondo
 	TURN_FULL_SPEED = 20, -- studs/s a partir de los que el giro es completo (parado no gira)
-	TURN_TORQUE = 60000,
 	DRIVE_SIGN = -1, -- shortcut: si el coche va marcha atrás con W, cambiar a 1
 	STEER_SIGN = -1, -- shortcut: si gira al revés, cambiar a 1
 

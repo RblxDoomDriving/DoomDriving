@@ -27,11 +27,12 @@ function Drive.start()
 		local chassis = (seat.Parent :: Model).PrimaryPart
 		local forwardSpeed = if chassis then chassis.CFrame.LookVector:Dot(chassis.AssemblyLinearVelocity) else 0
 		local grip = math.clamp(forwardSpeed / Config.TURN_FULL_SPEED, -1, 1)
-		local yawRate = -seat.SteerFloat * Config.TURN_RATE * grip
+		if chassis and seat.SteerFloat ~= 0 then
+			-- Giro arcade: se fija solo el giro vertical; inclinación y cabeceo siguen siendo física.
+			local av = chassis.AssemblyAngularVelocity
+			chassis.AssemblyAngularVelocity = Vector3.new(av.X, -seat.SteerFloat * Config.TURN_RATE * grip, av.Z)
+		end
 		for _, child in seat.Parent:GetChildren() do
-			if child:IsA("AngularVelocity") then
-				child.AngularVelocity = Vector3.new(0, yawRate, 0)
-			end
 			if child:IsA("HingeConstraint") then
 				if child.ActuatorType == Enum.ActuatorType.Motor then
 					child.AngularVelocity = spin
