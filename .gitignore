@@ -1,0 +1,17 @@
+# Archivos locales de Roblox
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxm
+*.rbxmx
+
+# Editor / sistema
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Assets pesados (van en la carpeta compartida)
+*.blend
+*.blend1
+*.fbx
