@@ -6,7 +6,7 @@ local Config = {
 	-- Conducción (se ajustan probando en Studio)
 	MAX_SPEED = 120, -- studs/s
 	WHEEL_RADIUS = 2,
-	MOTOR_TORQUE = 20000,
+	MOTOR_TORQUE = 60000,
 	COAST_TORQUE = 500, -- par al soltar el acelerador: el coche rueda en vez de frenar en seco
 	MAX_STEER = 30, -- grados
 	DRIVE_SIGN = -1, -- shortcut: si el coche va marcha atrás con W, cambiar a 1

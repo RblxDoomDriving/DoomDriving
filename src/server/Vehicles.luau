@@ -60,6 +60,7 @@ function Vehicles.spawn(player: Player, ground: CFrame): Model
 	local seat = Instance.new("VehicleSeat")
 	seat.Name = "Seat"
 	seat.Size = Vector3.new(2, 1, 2)
+	seat.HeadsUpDisplay = false -- su velocímetro no lee nuestra velocidad
 	seat.CFrame = base * CFrame.new(-1.5, 1.25, 0) -- conductor a la izquierda
 	seat.Parent = model
 	local weld = Instance.new("WeldConstraint")
