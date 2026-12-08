@@ -114,13 +114,33 @@ Para comprobar la instalación sin generar un grafo ni consumir tokens:
 
 ### Usar desde OpenCode
 
-Abre OpenCode en la raíz del repositorio y ejecuta:
+Abre OpenCode en la raíz del repositorio. Selecciona el agente **Build** para
+generar o actualizar archivos y ejecuta:
 
 ```text
 /graphify
+```
+
+Espera a que termine la extracción y la generación de los resultados. Preparar el
+corpus por sí solo **no crea el HTML ni el informe**. Después puedes usar:
+
+```text
 /graphify .graphify-corpus --update
 /graphify query "¿Qué módulos participan en la carrera?"
+/graphify explain "Config"
+/graphify path "Race" "Vehicles"
 ```
+
+| Comando | Para qué sirve |
+|---|---|
+| `/graphify` | Preparar el corpus y generar el grafo completo |
+| `/graphify .graphify-corpus --update` | Preparar el corpus y actualizar el grafo existente con los cambios |
+| `/graphify query "pregunta"` | Consultar relaciones registradas en el grafo |
+| `/graphify explain "concepto"` | Explicar un componente y sus conexiones |
+| `/graphify path "origen" "destino"` | Buscar una conexión entre dos conceptos |
+
+Las consultas necesitan un grafo generado previamente. Sus respuestas se basan
+en ese grafo, que puede estar desactualizado respecto al código.
 
 El comando `.opencode/commands/graphify.md` carga la skill de
 `.opencode/skills/graphify/SKILL.md`, que adapta el flujo upstream al modelo y
@@ -133,6 +153,78 @@ el README y el proyecto Rojo, con su ruta de origen. Así los scripts Luau puede
 participar en la **extracción semántica**, aunque Graphify no tenga un parser AST
 de Luau. No se modifica ningún archivo del juego. Tras eliminar o mover módulos,
 haz una reconstrucción completa con `/graphify`, para evitar nodos obsoletos.
+
+### Cómo se integra con el código
+
+Graphify es una herramienta de apoyo al desarrollo; **no es una dependencia del
+juego**. El flujo es:
+
+```text
+src/**/*.luau, src/**/*.lua + README.md + default.project.json
+                         |
+           tools/graphify/prepare_corpus.py
+                         |
+                .graphify-corpus/*.md
+                         |
+       /graphify: extracción semántica con el modelo
+                         |
+          graphify-out/: grafo, informe y visualización
+```
+
+- El exportador lee los scripts dentro de `src/` y añade el README y el proyecto
+  Rojo. Cada copia Markdown incluye `source_file` con la ruta del archivo original.
+- No modifica scripts, no sincroniza con Studio y no cambia el lugar de Roblox.
+- La skill utiliza esas copias para identificar componentes y relaciones, por
+  ejemplo entre `Race`, `Vehicles`, `Track`, `Config` y el cliente.
+- `tests/`, `.github/workflows/` y `tools/` no se exportan por defecto; pueden
+  aparecer como conceptos documentados en el README, pero eso no equivale a
+  analizar sus implementaciones.
+- Los mapas de Team Create, modelos de Blender y archivos locales de Roblox
+  quedan fuera de este corpus.
+
+**Flujo recomendado al cambiar código:**
+
+1. Consulta el grafo para localizar componentes relacionados con tu cambio.
+2. Edita los archivos originales de `src/`, no las copias de `.graphify-corpus/`.
+3. Ejecuta las comprobaciones de **Integración continua** y prueba la jugabilidad
+   en Roblox Studio cuando corresponda.
+4. Actualiza el grafo con `/graphify .graphify-corpus --update`. Si moviste o
+   eliminaste módulos, reconstruye con `/graphify`.
+5. Revisa el informe y las referencias originales antes de tomar decisiones.
+
+La actualización no es automática al guardar o hacer commit: no hay hooks ni un
+watcher activados. En OpenCode, la skill vuelve a preparar el corpus antes de
+generar o actualizar el grafo.
+
+### Abrir el gráfico y el informe
+
+Los resultados se guardan en `graphify-out/`, dentro de la raíz del repositorio:
+
+| Archivo o carpeta | Contenido |
+|---|---|
+| `graphify-out/graph.html` | Gráfico interactivo para abrir en el navegador |
+| `graphify-out/GRAPH_REPORT.md` | Resumen, componentes centrales, comunidades y preguntas sugeridas |
+| `graphify-out/graph.json` | Grafo persistente utilizado para las consultas |
+| `graphify-out/obsidian/` | Notas y canvas para abrir como bóveda en Obsidian |
+
+Desde PowerShell, situado en la raíz del repositorio:
+
+```powershell
+Start-Process .\graphify-out\graph.html
+```
+
+Abre `graphify-out/GRAPH_REPORT.md` en tu editor para leer el informe. Estos archivos
+son locales e ignorados por Git: al clonar el repositorio tienes que generarlos.
+
+**Si no aparecen los archivos:**
+
+- Comprueba que la ejecución haya terminado, no solo la preparación del corpus.
+- Si OpenCode está en modo **Plan**, cambia a **Build** y pide que continúe la
+  generación; Plan no puede escribir el corpus ni los resultados.
+- Si falta el entorno Python, ejecuta de nuevo `tools/graphify/setup.ps1` como
+  se indica en la instalación.
+- Si hay una extracción guardada pero faltan HTML e informe, pide a OpenCode
+  «Continúa la generación de Graphify y comprueba los archivos de salida».
 
 ### Usar desde Claude Code
 
