@@ -14,6 +14,7 @@ type State = {
 	lastTime: number,
 	startTime: number,
 	respawnAt: BasePart,
+	flippedFor: number, -- segundos seguidos boca abajo
 }
 
 local Race = {}
@@ -71,6 +72,7 @@ function Race.start(track: Folder)
 		state.car = car
 		local now = os.clock()
 		state.lastTime = now
+		state.flippedFor = 0
 		if state.expected == 1 then
 			state.startTime = now
 		end
@@ -114,17 +116,23 @@ function Race.start(track: Folder)
 		end)
 	end
 
-	-- Caídas y velocidades imposibles: de vuelta al último checkpoint.
+	-- Caídas, vuelcos y velocidades imposibles: de vuelta al último checkpoint.
 	task.spawn(function()
 		local maxSpeed = Config.MAX_SPEED * Config.SPEED_TOLERANCE
+		local interval = 0.5
 		while true do
-			task.wait(0.5)
+			task.wait(interval)
 			for player, state in states do
 				local root = if state.car then state.car.PrimaryPart else nil
 				if root then
 					local v = root.AssemblyLinearVelocity
 					local flatSpeed = Vector3.new(v.X, 0, v.Z).Magnitude -- ignora la caída libre
-					if root.Position.Y < Config.FALL_Y or flatSpeed > maxSpeed then
+					state.flippedFor = if root.CFrame.UpVector.Y < 0.3 then state.flippedFor + interval else 0
+					if
+						root.Position.Y < Config.FALL_Y
+						or flatSpeed > maxSpeed
+						or state.flippedFor >= Config.FLIP_TIME
+					then
 						respawn(player)
 					end
 				end
@@ -133,7 +141,7 @@ function Race.start(track: Folder)
 	end)
 
 	local function onPlayer(player: Player)
-		states[player] = { car = nil, expected = 1, lastTime = 0, startTime = 0, respawnAt = spawnPart }
+		states[player] = { car = nil, expected = 1, lastTime = 0, startTime = 0, respawnAt = spawnPart, flippedFor = 0 }
 		player.CharacterAdded:Connect(function(character)
 			character:WaitForChild("Humanoid")
 			task.wait(0.5) -- deja que el personaje termine de cargar

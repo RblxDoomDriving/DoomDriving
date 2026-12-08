@@ -68,6 +68,15 @@ function Vehicles.spawn(player: Player, ground: CFrame): Model
 	weld.Part1 = seat
 	weld.Parent = seat
 
+	-- Giro arcade: el cliente fija la velocidad de giro; también frena vuelcos y cabeceos.
+	local yaw = Instance.new("AngularVelocity")
+	yaw.Name = "Yaw"
+	yaw.Attachment0 = attach(chassis, CFrame.identity)
+	yaw.RelativeTo = Enum.ActuatorRelativeTo.World
+	yaw.MaxTorque = Config.TURN_TORQUE
+	yaw.AngularVelocity = Vector3.zero
+	yaw.Parent = model
+
 	for _, w in WHEELS do
 		local at = CFrame.new(w.offset)
 		local wheel =

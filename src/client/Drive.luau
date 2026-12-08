@@ -23,7 +23,15 @@ function Drive.start()
 		local spin = Config.DRIVE_SIGN * throttle * Config.MAX_SPEED / Config.WHEEL_RADIUS
 		local torque = if throttle == 0 then Config.COAST_TORQUE else Config.MOTOR_TORQUE
 		local steer = Config.STEER_SIGN * seat.SteerFloat * Config.MAX_STEER
+		-- Parado no gira; marcha atrás el giro se invierte, como un coche real.
+		local chassis = (seat.Parent :: Model).PrimaryPart
+		local forwardSpeed = if chassis then chassis.CFrame.LookVector:Dot(chassis.AssemblyLinearVelocity) else 0
+		local grip = math.clamp(forwardSpeed / Config.TURN_FULL_SPEED, -1, 1)
+		local yawRate = -seat.SteerFloat * Config.TURN_RATE * grip
 		for _, child in seat.Parent:GetChildren() do
+			if child:IsA("AngularVelocity") then
+				child.AngularVelocity = Vector3.new(0, yawRate, 0)
+			end
 			if child:IsA("HingeConstraint") then
 				if child.ActuatorType == Enum.ActuatorType.Motor then
 					child.AngularVelocity = spin

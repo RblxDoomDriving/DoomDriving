@@ -36,12 +36,13 @@ function Track.build(): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = "Track"
 
-	-- Carretera en dos tramos; el hueco entre ellos se salta con la rampa. Superficie en Y = 0.
+	-- Carretera en dos tramos; el hueco entre ellos se salta con la rampa.
+	-- Superficie en Y = 0.2: 0.2 por encima del Baseplate para que no parpadee (z-fighting).
 	for _, seg in { { from = -20, to = 700 }, { from = 750, to = 1200 } } do
 		local length = seg.to - seg.from
 		local z = (seg.from + seg.to) / 2
 		local road =
-			block(folder, "Road", Vector3.new(WIDTH, 2, length), CFrame.new(0, -1, z), Color3.fromRGB(45, 45, 50))
+			block(folder, "Road", Vector3.new(WIDTH, 2, length), CFrame.new(0, -0.8, z), Color3.fromRGB(45, 45, 50))
 		road.Material = Enum.Material.Asphalt
 		for _, side in { -1, 1 } do
 			block(
