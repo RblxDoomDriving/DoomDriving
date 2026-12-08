@@ -54,6 +54,9 @@ function Track.build(): Folder
 		end
 	end
 
+	-- Muro trasero: no se puede salir de la pista marcha atrás.
+	block(folder, "Wall", Vector3.new(WIDTH + 4, 4, 2), CFrame.new(0, 2, -21), Color3.new(0.85, 0.85, 0.85))
+
 	-- shortcut: asumo que la parte alta de la WedgePart queda en +Z; si sale al revés, girarla 180°.
 	local ramp = Instance.new("WedgePart")
 	ramp.Name = "Ramp"

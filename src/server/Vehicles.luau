@@ -84,12 +84,13 @@ function Vehicles.spawn(player: Player, ground: CFrame): Model
 			local steer = hinge(model, `Steer{w.name}`, attach(chassis, at * UPRIGHT), attach(knuckle, UPRIGHT))
 			steer.ActuatorType = Enum.ActuatorType.Servo
 			steer.ServoMaxTorque = 50000
-			steer.AngularSpeed = 5
+			steer.AngularSpeed = 8
 			hinge(model, `Axle{w.name}`, attach(knuckle, CFrame.identity), wheelAtt)
 		else
 			local motor = hinge(model, `Motor{w.name}`, attach(chassis, at), wheelAtt)
 			motor.ActuatorType = Enum.ActuatorType.Motor
 			motor.MotorMaxTorque = Config.COAST_TORQUE
+			motor.MotorMaxAcceleration = Config.MOTOR_ACCEL
 		end
 	end
 

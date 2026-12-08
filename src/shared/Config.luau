@@ -7,8 +7,9 @@ local Config = {
 	MAX_SPEED = 120, -- studs/s
 	WHEEL_RADIUS = 2,
 	MOTOR_TORQUE = 60000,
+	MOTOR_ACCEL = 40, -- rad/s²: las ruedas ganan velocidad poco a poco (sin esto patinan y el coche trompea)
 	COAST_TORQUE = 500, -- par al soltar el acelerador: el coche rueda en vez de frenar en seco
-	MAX_STEER = 30, -- grados
+	MAX_STEER = 45, -- grados
 	DRIVE_SIGN = -1, -- shortcut: si el coche va marcha atrás con W, cambiar a 1
 	STEER_SIGN = -1, -- shortcut: si gira al revés, cambiar a 1
 

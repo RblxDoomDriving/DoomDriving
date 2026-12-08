@@ -20,9 +20,10 @@ local POSTS = {
 	{ user = "@dance.daily", text = "Nuevo trend 💃", color = Color3.fromRGB(180, 90, 255) },
 }
 
--- Abajo a la izquierda asomando; subido, entero en el lado izquierdo.
-local LOWERED = UDim2.fromScale(0.04, 1.45)
-local RAISED = UDim2.fromScale(0.06, 0.97)
+-- Bajado: medio móvil abajo a la izquierda, inclinado como en la mano. Subido: entero y recto.
+local LOWERED = UDim2.fromScale(0.03, 1.3)
+local RAISED = UDim2.fromScale(0.04, 0.96)
+local LOWERED_TILT = -8
 local TWEEN = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local SWIPE_MIN = 40 -- píxeles
 
@@ -56,7 +57,8 @@ function Phone.start(playerGui: PlayerGui)
 	body.Name = "Body"
 	body.AnchorPoint = Vector2.new(0, 1)
 	body.Position = LOWERED
-	body.Size = UDim2.fromScale(0.3, 0.7)
+	body.Rotation = LOWERED_TILT
+	body.Size = UDim2.fromScale(0.4, 0.75) -- el alto manda (75 % de pantalla); el ancho lo fija el aspect ratio
 	body.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
 	body.Parent = gui
 	round(body, 0.08)
@@ -74,6 +76,25 @@ function Phone.start(playerGui: PlayerGui)
 	screen.Parent = body
 	round(screen, 0.06)
 
+	-- Detalles para que se lea como un móvil: notch, icono de vídeo y barra inferior.
+	local notch = Instance.new("Frame")
+	notch.BackgroundColor3 = Color3.new(0, 0, 0)
+	notch.Position = UDim2.fromScale(0.35, 0.012)
+	notch.Size = UDim2.fromScale(0.3, 0.025)
+	notch.Parent = screen
+	round(notch, 1)
+	local play = label(screen, "▶", 0.42, 0.12)
+	play.Position = UDim2.fromScale(0.35, 0.42)
+	play.Size = UDim2.fromScale(0.3, 0.12)
+	play.TextXAlignment = Enum.TextXAlignment.Center
+	play.TextTransparency = 0.3
+	local nav = label(screen, "🏠    🔍    ➕    💬    👤", 0.93, 0.06)
+	nav.Position = UDim2.fromScale(0, 0.93)
+	nav.Size = UDim2.fromScale(1, 0.06)
+	nav.TextXAlignment = Enum.TextXAlignment.Center
+	nav.BackgroundTransparency = 0.4
+	nav.BackgroundColor3 = Color3.new(0, 0, 0)
+
 	local user = label(screen, "", 0.78, 0.05)
 	local caption = label(screen, "", 0.84, 0.05)
 	caption.Font = Enum.Font.Gotham
@@ -85,6 +106,12 @@ function Phone.start(playerGui: PlayerGui)
 	heart.TextColor3 = Color3.new(1, 1, 1)
 	heart.TextScaled = true
 	heart.Parent = screen
+
+	local hint = label(gui, `[{Config.PHONE_KEY.Name}] Mirar el móvil`, 0, 0.04)
+	hint.AnchorPoint = Vector2.new(0, 1)
+	hint.Position = UDim2.fromScale(0.03, 0.53)
+	hint.Size = UDim2.fromScale(0.25, 0.04)
+	hint.TextStrokeTransparency = 0.4
 
 	local blur = Instance.new("BlurEffect") -- solo afecta al mundo 3D, no a la interfaz
 	blur.Size = 0
@@ -119,7 +146,11 @@ function Phone.start(playerGui: PlayerGui)
 
 	local function setRaised(value: boolean)
 		raised = value
-		TweenService:Create(body, TWEEN, { Position = if value then RAISED else LOWERED }):Play()
+		hint.Visible = not value
+		TweenService:Create(body, TWEEN, {
+			Position = if value then RAISED else LOWERED,
+			Rotation = if value then 0 else LOWERED_TILT,
+		}):Play()
 		TweenService:Create(blur, TWEEN, { Size = if value then Config.PHONE_BLUR else 0 }):Play()
 	end
 
