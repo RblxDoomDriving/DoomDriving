@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
-$venv = Join-Path $root ".venv-graphify-py312"
+$venv = Join-Path $root ".graphify/.venv"
 
 # Entorno aislado: no cambia paquetes globales ni instala hooks de Git.
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
@@ -20,10 +20,10 @@ if ($LASTEXITCODE -ne 0) { throw "No se pudo instalar Graphify." }
 # Instala la skill solo en este repositorio, sin modificar ~/.claude.
 $skillDirectory = Join-Path $root ".claude/skills/graphify"
 New-Item -ItemType Directory -Force -Path $skillDirectory | Out-Null
-& $python -c "import importlib.resources, pathlib, sys; text = importlib.resources.files('graphify').joinpath('skill.md').read_text(encoding='utf-8'); pathlib.Path(sys.argv[1]).write_text(text.replace('python3', 'python'), encoding='utf-8')" (Join-Path $skillDirectory "SKILL.md")
+& $python (Join-Path $PSScriptRoot "adapt_skill.py") (Join-Path $skillDirectory "SKILL.md")
 if ($LASTEXITCODE -ne 0) { throw "No se pudo registrar la skill local." }
 
-Write-Host "Graphify instalado. Activa .venv-graphify-py312/Scripts/Activate.ps1 antes de abrir Claude Code."
-Write-Host "Dentro de Claude Code usa /graphify ."
+Write-Host "Graphify instalado en .graphify/.venv. No reutilices un entorno virtual movido."
+Write-Host "Claude Code: activa .graphify/.venv/Scripts/Activate.ps1 y usa /graphify .graphify/corpus."
 Write-Host "OpenCode: la skill y el comando /graphify estan incluidos en .opencode/."
 Write-Host "Graphify no valida Luau ni publica cambios en Roblox."
