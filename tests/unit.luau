@@ -13,7 +13,7 @@ local ResultGuard = require("./support/ResultGuard")
 local fixtures = {
 	failure = 'return function() it("fallo intencional", function() expect(true).to.equal(false) end) end',
 	empty = "return function() end",
-	planning = 'return function() error("error intencional de planificación") end',
+	planning = 'return function() it("prueba válida", function() expect(true).to.equal(true) end) error("error intencional de planificación") end',
 	focus = 'return function() fit("focus prohibido", function() expect(true).to.equal(true) end) end',
 	skip = 'return function() xit("skip prohibido", function() end) end',
 }

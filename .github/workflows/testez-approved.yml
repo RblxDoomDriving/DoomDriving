@@ -27,32 +27,49 @@ jobs:
       cancel-in-progress: true
 
     steps:
-      - name: Descargar exactamente el commit aprobado
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.review.commit_id }}
-          persist-credentials: false
-
       - name: Validar aprobación vigente antes de ejecutar código
+        id: approval
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
-            const { assertApprovedReview, latestDecision } = require(
-              `${process.env.GITHUB_WORKSPACE}/.github/scripts/approval-policy.cjs`
+            const { data: reviewer } = await github.rest.repos.getCollaboratorPermissionLevel({
+              ...context.repo, username: context.payload.review.user.login
+            });
+            if (!["admin", "write"].includes(reviewer.permission)) {
+              throw new Error("El revisor necesita permiso de escritura");
+            }
+            // Resolver una revisión de confianza antes de descargar cualquier código del PR.
+            const { data: trusted } = await github.rest.repos.getCommit({
+              ...context.repo, ref: context.payload.repository.default_branch
+            });
+            const { data: file } = await github.rest.repos.getContent({
+              ...context.repo, path: ".github/scripts/approval-policy.cjs", ref: trusted.sha
+            });
+            if (file.encoding !== "base64" || typeof file.content !== "string") {
+              throw new Error("No se pudo cargar la política de confianza");
+            }
+            const policy = { exports: {} };
+            new Function("require", "module", "exports", Buffer.from(file.content, "base64").toString("utf8"))(
+              require, policy, policy.exports
             );
+            const { assertApprovedReview, latestDecision } = policy.exports;
             const params = { ...context.repo, pull_number: context.payload.pull_request.number };
             const { data: pr } = await github.rest.pulls.get(params);
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
               ...params, per_page: 100
             });
             const review = latestDecision(reviews, context.payload.review.user.id);
-            const { data: reviewer } = await github.rest.repos.getCollaboratorPermissionLevel({
-              ...context.repo, username: review.user.login
-            });
             assertApprovedReview(context.payload, pr, review, reviewer.permission);
+            core.setOutput("policy-sha", trusted.sha);
+
+      - name: Descargar exactamente el commit aprobado
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.review.commit_id }}
+          persist-credentials: false
 
       - name: Comprobar política de aprobación
-        run: node --test .github/scripts/approval-policy.test.cjs
+        run: node --test .github/scripts/*.test.cjs
 
       - name: Verificar SHA del checkout
         env:
@@ -70,18 +87,33 @@ jobs:
 
       - name: Revalidar aprobación al finalizar
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          TRUSTED_POLICY_SHA: ${{ steps.approval.outputs.policy-sha }}
         with:
           script: |
-            const { assertApprovedReview, latestDecision } = require(
-              `${process.env.GITHUB_WORKSPACE}/.github/scripts/approval-policy.cjs`
+            const { data: reviewer } = await github.rest.repos.getCollaboratorPermissionLevel({
+              ...context.repo, username: context.payload.review.user.login
+            });
+            if (!["admin", "write"].includes(reviewer.permission)) {
+              throw new Error("El revisor necesita permiso de escritura");
+            }
+            // Volver a obtener la misma política por API; el workspace ya ejecutó código del PR.
+            const { data: file } = await github.rest.repos.getContent({
+              ...context.repo, path: ".github/scripts/approval-policy.cjs",
+              ref: process.env.TRUSTED_POLICY_SHA
+            });
+            if (file.encoding !== "base64" || typeof file.content !== "string") {
+              throw new Error("No se pudo cargar la política de confianza");
+            }
+            const policy = { exports: {} };
+            new Function("require", "module", "exports", Buffer.from(file.content, "base64").toString("utf8"))(
+              require, policy, policy.exports
             );
+            const { assertApprovedReview, latestDecision } = policy.exports;
             const params = { ...context.repo, pull_number: context.payload.pull_request.number };
             const { data: pr } = await github.rest.pulls.get(params);
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
               ...params, per_page: 100
             });
             const review = latestDecision(reviews, context.payload.review.user.id);
-            const { data: reviewer } = await github.rest.repos.getCollaboratorPermissionLevel({
-              ...context.repo, username: review.user.login
-            });
             assertApprovedReview(context.payload, pr, review, reviewer.permission);
