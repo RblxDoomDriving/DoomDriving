@@ -43,6 +43,7 @@ También se puede ejecutar manualmente desde la pestaña **Actions** de GitHub.
 - Instala las versiones de Rojo, Selene, StyLua y Lune definidas en `rokit.toml`.
 - Comprueba el formato con StyLua y analiza el código con Selene.
 - Construye un lugar con Rojo y ejecuta las pruebas de integración sobre ese lugar.
+- Valida las interfaces mínimas de los siete módulos vacíos incluidos en el build.
 - Solo si las comprobaciones pasan, guarda el artefacto descargable durante 7 días.
 
 Para ejecutar las mismas comprobaciones localmente, después de `rokit install`:
@@ -52,6 +53,7 @@ stylua --check src tests
 selene src tests
 rojo build default.project.json --output DoomDriving.rbxlx
 lune run tests/integration
+lune run tests/modules
 ```
 
 Si falla el formato, ejecuta `stylua src tests` y revisa los cambios antes de subirlos.
@@ -84,6 +86,39 @@ El artefacto se descarga desde la ejecución del workflow en **Actions**. Solo c
 lo definido en `default.project.json`: **no incluye los mapas o builds de Team Create**.
 El workflow no publica en Roblox ni necesita credenciales de Roblox; las pruebas de
 jugabilidad se siguen realizando en Roblox Studio.
+
+### Módulos e interfaces iniciales
+
+Los siguientes `ModuleScript` son **esqueletos sin lógica**. Cada uno exporta su
+tipo Luau `Interface` y devuelve una tabla con funciones vacías:
+
+| Función | Firma | Responsabilidad futura |
+|---|---|---|
+| `init` | `() -> ()` | Preparar el módulo |
+| `start` | `() -> ()` | Activar el sistema |
+| `destroy` | `() -> ()` | Liberar sus recursos |
+
+Se llaman con punto (`Modulo.init()`), sin argumentos ni valores de retorno.
+Estas interfaces son contratos de código, no pantallas ni elementos gráficos.
+
+| Sistema | Archivo | Relación con la implementación actual |
+|---|---|---|
+| Conducción | `src/client/Driving.luau` | `Drive` sigue activo |
+| Carretera | `src/server/Road.luau` | `Track` sigue activo |
+| Obstáculos | `src/server/Obstacles.luau` | Permanecen en `Track` |
+| Partida | `src/server/Match.luau` | `Race` sigue activo |
+| HUD | `src/client/HUD.luau` | Permanece en `init.client.luau` |
+| Móvil | `src/client/Mobile.luau` | `Phone` sigue activo; es el teléfono del juego |
+| Perfil | `src/server/Profile.luau` | Sin persistencia implementada |
+
+No se cargan desde los puntos de entrada todavía: no reemplazan los sistemas
+actuales ni crean conexiones, UI, instancias o guardados. La migración de lógica
+se realizará por separado. Los vehículos siguen gestionados por `Vehicles`.
+
+`tests/modules.luau` carga los siete esqueletos desde el lugar construido, en un
+entorno sin dependencias, comprueba los métodos públicos y ejecuta su ciclo de
+vida repetidamente. Estas pruebas validan la API en ejecución, no sustituyen un
+análisis estático de tipos ni pruebas de jugabilidad.
 
 ## Graphify (administración del conocimiento del repositorio)
 
@@ -265,7 +300,7 @@ revisa los archivos que incluyas y el consumo de tu cuenta antes de ejecutarla.
 | Carpeta | Va a | Para qué |
 |---|---|---|
 | `src/server` | ServerScriptService.Server | Lógica del servidor (vehículos, carretera, obstáculos, partida y guardado de perfiles) |
-| `src/client` | StarterPlayer.StarterPlayerScripts.Client | Controles de conducción, cámara, HUD y adaptación móvil |
+| `src/client` | StarterPlayer.StarterPlayerScripts.Client | Controles de conducción, cámara, HUD y teléfono del juego |
 | `src/shared` | ReplicatedStorage.Shared | Config y módulos comunes |
 | `src/shared/Assets` | ReplicatedStorage.Shared.Assets | Recursos compartidos sincronizados con Rojo |
 
