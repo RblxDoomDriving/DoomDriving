@@ -62,6 +62,7 @@ Los scripts usan saltos de línea LF, definidos también en `.gitattributes`.
 `tests/integration.luau` abre el archivo generado por Rojo y comprueba:
 
 - La ubicación y clase de los scripts de servidor, cliente y módulos compartidos.
+- La existencia de la carpeta `ReplicatedStorage.Shared.Assets`.
 - Que cada archivo Luau/Lua de las carpetas sincronizadas esté incluido, sin cambios
   de contenido, duplicados ni scripts inesperados.
 - Que las rutas `require(script.*)` y `require(ReplicatedStorage.*)` actuales
@@ -263,9 +264,44 @@ revisa los archivos que incluyas y el consumo de tu cuenta antes de ejecutarla.
 
 | Carpeta | Va a | Para qué |
 |---|---|---|
-| `src/server` | ServerScriptService | Lógica del servidor (daño, puntos, guardado) |
-| `src/client` | StarterPlayerScripts | Controles, cámara, interfaz |
+| `src/server` | ServerScriptService.Server | Lógica del servidor (vehículos, carretera, obstáculos, partida y guardado de perfiles) |
+| `src/client` | StarterPlayer.StarterPlayerScripts.Client | Controles de conducción, cámara, HUD y adaptación móvil |
 | `src/shared` | ReplicatedStorage.Shared | Config y módulos comunes |
+| `src/shared/Assets` | ReplicatedStorage.Shared.Assets | Recursos compartidos sincronizados con Rojo |
+
+Mantenemos la separación **cliente / servidor / compartido**. Dentro de cada lado,
+agruparemos por funcionalidad cuando un sistema necesite varios archivos; no hace
+falta crear una carpeta por cada módulo pequeño. Una misma funcionalidad puede tener
+una parte cliente y otra servidor.
+
+```text
+src/
+├── client/
+│   └── init.client.luau
+├── server/
+│   └── init.server.luau
+└── shared/
+    ├── Assets/
+    │   └── README.md
+    └── Config.luau
+```
+
+El árbol muestra las carpetas base y los puntos de entrada, no todos los módulos.
+Los módulos actuales conservan sus nombres y ubicaciones. Los scripts de inicio
+`init.client.luau` e `init.server.luau` coordinan la carga de los sistemas.
+
+- **Cliente:** entrada del jugador y presentación. No decide recompensas ni guarda perfiles.
+- **Servidor:** reglas de partida, validaciones y datos persistentes.
+- **Compartido:** configuración, tipos y utilidades que necesiten ambos lados.
+  Todo lo incluido en `ReplicatedStorage` es accesible para los clientes: no guardar
+  secretos ni datos privados de perfiles aquí.
+- **Assets:** recursos reutilizables que deban estar disponibles para ambos lados.
+  Consulta [`src/shared/Assets/README.md`](src/shared/Assets/README.md) para conocer
+  los formatos y límites. No sustituye los mapas y builds de Team Create ni la
+  carpeta externa de archivos fuente de Blender.
+
+Rojo ya sincroniza todo `src/shared`; no se necesita añadir un montaje por recurso.
+Los archivos Markdown documentan el repositorio y no se convierten en instancias de Roblox.
 
 ## Reglas
 
