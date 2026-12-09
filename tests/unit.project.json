@@ -1,0 +1,20 @@
+{
+  "name": "DoomDrivingTests",
+  "tree": {
+    "$className": "DataModel",
+    "ServerStorage": {
+      "TestEZ": {
+        "$path": "vendor/TestEZ"
+      },
+      "Source": {
+        "$className": "Folder",
+        "CheckpointRules": {
+          "$path": "../src/server/CheckpointRules.luau"
+        }
+      },
+      "Specs": {
+        "$path": "specs"
+      }
+    }
+  }
+}

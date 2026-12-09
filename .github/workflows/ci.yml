@@ -13,6 +13,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  graphify-hooks:
+    name: Verificar hooks de Graphify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Probar hooks
+        run: node --test .graphify/tools/test_agent_hooks.mjs
+
   validate:
     name: Validar y construir
     runs-on: ubuntu-latest
@@ -36,6 +52,9 @@ jobs:
 
       - name: Validar integración del lugar construido
         run: lune run tests/integration
+
+      - name: Validar contratos de los siete módulos
+        run: lune run tests/modules
 
       - name: Guardar lugar generado
         uses: actions/upload-artifact@v4

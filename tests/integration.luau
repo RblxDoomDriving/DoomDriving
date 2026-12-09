@@ -64,6 +64,9 @@ for _, mount in mounts do
 	verifyDirectory(mount.directory, instance)
 end
 
+local assets = resolve(place, "ReplicatedStorage.Shared.Assets")
+check(assets:IsA("Folder"), "Los assets compartidos deben estar en una carpeta")
+
 local configModule = resolve(place, "ReplicatedStorage.Shared.Config")
 local configLoader = assert(loadstring(configModule.Source, "Config"))
 getfenv(configLoader).Enum = roblox.Enum
