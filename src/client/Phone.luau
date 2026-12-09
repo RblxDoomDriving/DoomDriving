@@ -226,6 +226,7 @@ function Phone.start(playerGui: PlayerGui)
 
 	render()
 	gui.Parent = playerGui
+	return setRaised -- lo usa ClipBench para medir con el móvil subido y bajado
 end
 
 return Phone
