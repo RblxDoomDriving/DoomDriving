@@ -1,24 +1,19 @@
 --!strict
--- Móvil en la mano izquierda con un feed tipo TikTok (un post a pantalla completa).
--- Subirlo emborrona la carretera. shortcut: los likes solo se cuentan en el cliente; en la Fase 2
--- afectarán a la carretera y entonces el servidor tendrá que validarlos.
+-- Móvil en la mano izquierda con un feed tipo TikTok (un clip a pantalla completa).
+-- Los clips son escenas 3D animadas en bucle (ReplicatedStorage.Shared.TikTokFeed); solo suenan
+-- con el móvil subido. Subirlo emborrona la carretera. shortcut: los likes solo se cuentan en el
+-- cliente; en la Fase 2 afectarán a la carretera y entonces el servidor tendrá que validarlos.
 local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local ClipPlayer = require(ReplicatedStorage.Shared.TikTokFeed.ClipPlayer)
+local Clips = require(ReplicatedStorage.Shared.TikTokFeed.Clips)
 local Config = require(ReplicatedStorage.Shared.Config)
 
 local Phone = {}
-
--- shortcut: posts de prueba hasta tener contenido real.
-local POSTS = {
-	{ user = "@gymbro_420", text = "Día de pierna 🦵", color = Color3.fromRGB(255, 80, 120) },
-	{ user = "@chef.rapido", text = "Receta en 15 segundos", color = Color3.fromRGB(255, 170, 40) },
-	{ user = "@gatitos", text = "Mi gato vs el pepino", color = Color3.fromRGB(90, 200, 120) },
-	{ user = "@crypto.king", text = "Esta moneda va a x100", color = Color3.fromRGB(80, 140, 255) },
-	{ user = "@dance.daily", text = "Nuevo trend 💃", color = Color3.fromRGB(180, 90, 255) },
-}
 
 -- Bajado: medio móvil abajo a la izquierda, inclinado como en la mano. Subido: entero y recto.
 local LOWERED = UDim2.fromScale(0.03, 1.3)
@@ -34,6 +29,7 @@ local function label(parent: Instance, text: string, y: number, height: number):
 	l.Size = UDim2.fromScale(0.88, height)
 	l.Font = Enum.Font.GothamBold
 	l.TextColor3 = Color3.new(1, 1, 1)
+	l.TextStrokeTransparency = 0.5 -- legible sobre el vídeo
 	l.TextScaled = true
 	l.TextXAlignment = Enum.TextXAlignment.Left
 	l.Text = text
@@ -73,21 +69,37 @@ function Phone.start(playerGui: PlayerGui)
 	screen.Text = ""
 	screen.Position = UDim2.fromScale(0.05, 0.03)
 	screen.Size = UDim2.fromScale(0.9, 0.94)
+	screen.BackgroundColor3 = Color3.new(0, 0, 0)
 	screen.Parent = body
 	round(screen, 0.06)
 
-	-- Detalles para que se lea como un móvil: notch, icono de vídeo y barra inferior.
+	-- El vídeo va debajo de todo lo demás (ZIndex 0) y ocupa la pantalla entera.
+	local video = Instance.new("Frame")
+	video.Name = "Video"
+	video.BackgroundTransparency = 1
+	video.Size = UDim2.fromScale(1, 1)
+	video.ZIndex = 0
+	video.Parent = screen
+
+	-- Detalles para que se lea como un móvil: notch, barra de progreso y barra inferior.
 	local notch = Instance.new("Frame")
 	notch.BackgroundColor3 = Color3.new(0, 0, 0)
 	notch.Position = UDim2.fromScale(0.35, 0.012)
 	notch.Size = UDim2.fromScale(0.3, 0.025)
 	notch.Parent = screen
 	round(notch, 1)
-	local play = label(screen, "▶", 0.42, 0.12)
-	play.Position = UDim2.fromScale(0.35, 0.42)
-	play.Size = UDim2.fromScale(0.3, 0.12)
-	play.TextXAlignment = Enum.TextXAlignment.Center
-	play.TextTransparency = 0.3
+	local progress = Instance.new("Frame")
+	progress.BackgroundColor3 = Color3.new(1, 1, 1)
+	progress.BackgroundTransparency = 0.6
+	progress.BorderSizePixel = 0
+	progress.Position = UDim2.fromScale(0, 0.925)
+	progress.Size = UDim2.fromScale(1, 0.005)
+	progress.Parent = screen
+	local progressFill = progress:Clone()
+	progressFill.BackgroundTransparency = 0
+	progressFill.Position = UDim2.fromScale(0, 0)
+	progressFill.Size = UDim2.fromScale(0, 1)
+	progressFill.Parent = progress
 	local nav = label(screen, "🏠    🔍    ➕    💬    👤", 0.93, 0.06)
 	nav.Position = UDim2.fromScale(0, 0.93)
 	nav.Size = UDim2.fromScale(1, 0.06)
@@ -98,6 +110,9 @@ function Phone.start(playerGui: PlayerGui)
 	local user = label(screen, "", 0.78, 0.05)
 	local caption = label(screen, "", 0.84, 0.05)
 	caption.Font = Enum.Font.Gotham
+	caption.Size = UDim2.fromScale(0.88, 0.08) -- hasta dos líneas
+	caption.TextWrapped = true
+	caption.TextYAlignment = Enum.TextYAlignment.Top
 	local heart = Instance.new("TextButton")
 	heart.BackgroundTransparency = 1
 	heart.Position = UDim2.fromScale(0.7, 0.55)
@@ -120,22 +135,26 @@ function Phone.start(playerGui: PlayerGui)
 	local raised = false
 	local current = 1
 	local liked: { [number]: boolean } = {}
-	local likeCounts: { number } = {}
-	for i in POSTS do
-		likeCounts[i] = math.random(100, 50000)
-	end
+	local player: any = nil -- ClipPlayer del clip en pantalla
 
 	local function render()
-		local post = POSTS[current]
-		screen.BackgroundColor3 = post.color
-		user.Text = post.user
-		caption.Text = post.text
+		local clip = Clips[current]
+		user.Text = `@{clip.user}`
+		caption.Text = clip.caption
 		local isLiked = liked[current] == true
-		heart.Text = `{if isLiked then "❤️" else "🤍"}\n{likeCounts[current] + (if isLiked then 1 else 0)}`
+		heart.Text =
+			`{if isLiked then "❤️" else "🤍"}\n{ClipPlayer.format(clip.likes + (if isLiked then 1 else 0))}`
+		if not player or player.clip ~= clip then
+			if player then
+				player:destroy() -- limpia escena, sonidos y gatos del clip anterior
+			end
+			player = ClipPlayer.new(video, clip)
+			player:setAudible(raised)
+		end
 	end
 
 	local function scroll(direction: number)
-		current = (current - 1 + direction) % #POSTS + 1
+		current = (current - 1 + direction) % #Clips + 1
 		render()
 	end
 
@@ -152,6 +171,9 @@ function Phone.start(playerGui: PlayerGui)
 			Rotation = if value then 0 else LOWERED_TILT,
 		}):Play()
 		TweenService:Create(blur, TWEEN, { Size = if value then Config.PHONE_BLUR else 0 }):Play()
+		if player then
+			player:setAudible(value)
+		end
 	end
 
 	ContextActionService:BindAction("TogglePhone", function(_, state)
@@ -191,6 +213,14 @@ function Phone.start(playerGui: PlayerGui)
 		swipeStartY = nil
 		if raised and math.abs(dy) > SWIPE_MIN then
 			scroll(if dy < 0 then 1 else -1) -- deslizar hacia arriba = siguiente
+		end
+	end)
+
+	-- Los clips se animan siempre (el móvil bajado sigue asomando); el sonido solo con el móvil subido.
+	RunService.RenderStepped:Connect(function()
+		if player then
+			player:step(os.clock())
+			progressFill.Size = UDim2.fromScale(player:progress(), 1)
 		end
 	end)
 
