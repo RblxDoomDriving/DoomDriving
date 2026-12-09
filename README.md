@@ -214,9 +214,44 @@ src/**/*.luau, src/**/*.lua + README.md + default.project.json
    eliminaste módulos, reconstruye con `/graphify`.
 5. Revisa el informe y las referencias originales antes de tomar decisiones.
 
-La actualización no es automática al guardar o hacer commit: no hay hooks ni un
-watcher activados. En OpenCode, la skill vuelve a preparar el corpus antes de
-generar o actualizar el grafo.
+La actualización no es automática al guardar o hacer commit. El hook de contexto
+descrito abajo no ejecuta extracción ni instala un watcher. En OpenCode, la skill
+vuelve a preparar el corpus antes de generar o actualizar el grafo.
+
+### Política y hooks para todos los agentes
+
+La política única está en `.graphify/tools/agent-policy.md`. `AGENTS.md` dirige a
+ella a los clientes compatibles, y el plugin local `.opencode/plugins/graphify/`
+la incorpora automáticamente en OpenCode **2.4.5 / V2**:
+
+- Hooks `context`, `compaction` y `generate`, sin listas de agentes ni proveedores.
+  Incluye Build, Plan, agentes personalizados y subagentes en este worktree.
+  No se añade a la generación de títulos.
+- Lee la política y comprueba la existencia del grafo y Python en el directorio
+  de la sesión en cada llamada. No carga el grafo completo ni asegura su vigencia.
+- No altera permisos, herramientas ni modelos; no lanza Python, extracción, otros
+  clientes de IA, hooks de Git ni actualizaciones automáticas.
+- Si falta el grafo, el agente continúa con las fuentes. Para generarlo se sigue
+  usando `/graphify`; cada worktree necesita su propio entorno y resultados.
+
+OpenCode descubre el plugin local automáticamente; su dependencia está fijada en
+`.opencode/package.json`. Si necesitas instalarla manualmente:
+
+```powershell
+npm ci --prefix .opencode --ignore-scripts
+```
+
+Usa `/reload` si el plugin no aparece. Para cambiar el comportamiento de todos
+los agentes edita solo la política compartida, no cada agente.
+En otros clientes, `AGENTS.md` comparte instrucciones, **no instala hooks nativos**;
+si no leen ese archivo, incluye la política explícitamente en sus instrucciones.
+No se modifica la configuración global ni la de Claude Code.
+
+Pruebas offline del adaptador (Node.js 24, sin Graphify ni consumo de tokens):
+
+```powershell
+node --test .graphify/tools/test_agent_hooks.mjs
+```
 
 ### Abrir el gráfico y el informe
 
@@ -294,8 +329,9 @@ revisa los archivos que incluyas y el consumo de tu cuenta antes de ejecutarla.
     └── work/    # Fragmentos y temporales de extracción
 ```
 
-Solo `.graphify/tools/` se guarda en Git. La skill y el comando permanecen en
-`.opencode/skills/graphify/` y `.opencode/commands/` para su descubrimiento.
+Solo `.graphify/tools/` se guarda en Git dentro de `.graphify/`. La skill, el comando
+y el plugin permanecen en `.opencode/` para su descubrimiento; `AGENTS.md` remite a
+la política común sin duplicarla.
 La copia opcional de la skill para Claude permanece en `.claude/skills/graphify/`.
 Los scripts trabajan desde la raíz del repositorio y conservan las rutas originales
 de `source_file`; no hay que mover ni modificar `src/`.

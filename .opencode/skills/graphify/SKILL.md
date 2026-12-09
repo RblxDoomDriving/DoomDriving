@@ -24,6 +24,10 @@ upstream diga `python`, `python3` o `pip`. En PowerShell:
 
 ## Flujo
 
+Aplica primero `.graphify/tools/agent-policy.md`, compartida por todos los
+agentes. El plugin `.opencode/plugins/graphify/` la incorpora en el contexto;
+no ejecuta extracción ni actualizaciones automáticamente.
+
 1. Lee `README.md`, sección Graphify, y las instrucciones upstream instaladas en
    `.graphify/output/upstream-skill.md` (copia adaptada por el instalador).
    Si falta, lee `.graphify/.venv/Lib/site-packages/graphify/skill.md` y aplica
@@ -44,7 +48,8 @@ upstream diga `python`, `python3` o `pip`. En PowerShell:
 
 - Todas las rutas aquí indicadas son relativas a la raíz del repositorio, no al
   directorio de esta skill. No ejecutes dos generaciones simultáneas sobre la misma
-  salida. La skill y el comando son las únicas excepciones a la centralización.
+   salida. Las definiciones de descubrimiento de OpenCode y `AGENTS.md` son
+   adaptadores; la política y la lógica común permanecen en `.graphify/tools/`.
 - Sustituye `graphify-out/` de upstream por `.graphify/output/`, y sus temporales
   `.graphify_*` por `.graphify/output/work/.graphify_*`. Crea `work/` antes de usarlos.
   No cambies el directorio de trabajo: `source_file` sigue relativo al repositorio.

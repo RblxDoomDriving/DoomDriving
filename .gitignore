@@ -22,3 +22,6 @@ Thumbs.db
 .graphify/tools/__pycache__/
 .claude/skills/graphify/
 __pycache__/
+
+# Dependencias locales del plugin OpenCode
+.opencode/node_modules/
