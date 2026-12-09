@@ -22,3 +22,6 @@ Thumbs.db
 graphify-out/
 .graphify*
 __pycache__/
+
+# Artefacto de pruebas separado del juego publicado
+tests/.generated/

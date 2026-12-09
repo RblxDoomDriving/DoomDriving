@@ -84,6 +84,61 @@ lo definido en `default.project.json`: **no incluye los mapas o builds de Team C
 El workflow no publica en Roblox ni necesita credenciales de Roblox; las pruebas de
 jugabilidad se siguen realizando en Roblox Studio.
 
+## TDD con TestEZ
+
+Las pruebas unitarias usan **TestEZ**, con una copia versionada y fijada en
+`tests/vendor/`. El runner de Lune carga los módulos del lugar de pruebas construido
+por Rojo; no necesita Python, Wally, Studio ni credenciales de Roblox.
+
+Desde la raíz del repositorio, después de `rokit install`:
+
+```sh
+lune run tests/unit
+lune run tests/runner-checks
+```
+
+La primera suite prueba `CheckpointRules`: orden, duplicados, límites temporales y
+continuación con un reloj reiniciado por el llamador. No prueba el respawn real de
+`Race` ni simula física, `Touched`, replicación o servicios de Roblox.
+
+El ciclo TDD es: escribir un caso que falle, ejecutar `lune run tests/unit`,
+implementar lo mínimo para pasarlo y refactorizar manteniendo los tests en verde.
+Los detalles para añadir suites están en [`tests/README.md`](tests/README.md).
+
+### GitHub Actions: solo después de aprobar el PR
+
+`.github/workflows/testez-approved.yml` ejecuta TestEZ únicamente al recibir una
+revisión **APPROVED** para el commit actual, de un revisor con permiso de escritura.
+Comprueba que el PR siga abierto, no sea borrador y conserve la aprobación y el SHA
+antes y después de las pruebas. El checkout usa el commit aprobado, no una rama
+mutable. No utiliza secretos de Roblox ni permisos de escritura en el token.
+
+El CI habitual sigue ejecutándose en push y PR; no lanza el runner unitario.
+Los comentarios, rechazos y aprobaciones de commits antiguos no ejecutan TestEZ
+ni generan el check obligatorio como un job omitido exitoso.
+
+**Configuración necesaria en GitHub (no se aplica al editar el YAML):**
+
+En **Settings → Branches / Rules → Rulesets**, protege `main` con:
+
+1. Pull request obligatorio y al menos **una aprobación**.
+2. **Dismiss stale pull request approvals when new commits are pushed**.
+3. **Require approval of the most recent reviewable push**.
+4. Checks obligatorios: **Validar y construir** y **TestEZ aprobado**
+   (selecciona GitHub Actions como fuente esperada).
+5. Rama actualizada antes del merge y sin bypass de estas reglas para quienes
+   deban quedar sujetos a ellas.
+
+El check `TestEZ aprobado` debe haber aparecido al menos una vez para seleccionarlo
+en la interfaz. No selecciones `TestEZ sin ejecución`: es solo el nombre del job
+omitido para revisiones que no autorizan pruebas.
+Si se añaden commits, hay que aprobar el nuevo commit y volver a pasar TestEZ.
+No actives auto-merge sin estas reglas: el workflow por sí solo no bloquea merges.
+
+Los forks pueden requerir autorización adicional para ejecutar Actions; esa
+autorización **no sustituye** la aprobación del código. Esta configuración no está
+preparada para merge queue (`merge_group`); requeriría un flujo específico.
+
 ## Graphify (administración del conocimiento del repositorio)
 
 [Graphify](https://github.com/Graphify-Labs/graphify) genera grafos de conocimiento,
