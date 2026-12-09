@@ -1,0 +1,119 @@
+name: TestEZ tras aprobación
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+# Ningún token de escritura ni credenciales de Roblox.
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  unit:
+    # Un job omitido cuenta como éxito para GitHub. Por eso las revisiones que
+    # no ejecutan pruebas tienen OTRO nombre, nunca el check obligatorio.
+    name: >-
+      ${{ github.event.review.state == 'approved' &&
+          github.event.review.commit_id == github.event.pull_request.head.sha &&
+          'TestEZ aprobado' || 'TestEZ sin ejecución' }}
+    if: >-
+      github.event.review.state == 'approved' &&
+      github.event.review.commit_id == github.event.pull_request.head.sha
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: testez-approved-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+
+    steps:
+      - name: Validar aprobación vigente antes de ejecutar código
+        id: approval
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const { data: reviewer } = await github.rest.repos.getCollaboratorPermissionLevel({
+              ...context.repo, username: context.payload.review.user.login
+            });
+            if (!["admin", "write"].includes(reviewer.permission)) {
+              throw new Error("El revisor necesita permiso de escritura");
+            }
+            // Resolver una revisión de confianza antes de descargar cualquier código del PR.
+            const { data: trusted } = await github.rest.repos.getCommit({
+              ...context.repo, ref: context.payload.repository.default_branch
+            });
+            const { data: file } = await github.rest.repos.getContent({
+              ...context.repo, path: ".github/scripts/approval-policy.cjs", ref: trusted.sha
+            });
+            if (file.encoding !== "base64" || typeof file.content !== "string") {
+              throw new Error("No se pudo cargar la política de confianza");
+            }
+            const policy = { exports: {} };
+            new Function("require", "module", "exports", Buffer.from(file.content, "base64").toString("utf8"))(
+              require, policy, policy.exports
+            );
+            const { assertApprovedReview, latestDecision } = policy.exports;
+            const params = { ...context.repo, pull_number: context.payload.pull_request.number };
+            const { data: pr } = await github.rest.pulls.get(params);
+            const reviews = await github.paginate(github.rest.pulls.listReviews, {
+              ...params, per_page: 100
+            });
+            const review = latestDecision(reviews, context.payload.review.user.id);
+            assertApprovedReview(context.payload, pr, review, reviewer.permission);
+            core.setOutput("policy-sha", trusted.sha);
+
+      - name: Descargar exactamente el commit aprobado
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.review.commit_id }}
+          persist-credentials: false
+
+      - name: Comprobar política de aprobación
+        run: node --test .github/scripts/*.test.cjs
+
+      - name: Verificar SHA del checkout
+        env:
+          APPROVED_SHA: ${{ github.event.review.commit_id }}
+        run: test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
+
+      - name: Instalar herramientas de rokit.toml
+        uses: CompeyDev/setup-rokit@1d9390883f7ebce19d48f5b8d006e11d387c92ab # v0.2.1
+
+      - name: Verificar que el runner detecta errores
+        run: lune run tests/runner-checks
+
+      - name: Ejecutar pruebas unitarias TestEZ
+        run: lune run tests/unit
+
+      - name: Revalidar aprobación al finalizar
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          TRUSTED_POLICY_SHA: ${{ steps.approval.outputs.policy-sha }}
+        with:
+          script: |
+            const { data: reviewer } = await github.rest.repos.getCollaboratorPermissionLevel({
+              ...context.repo, username: context.payload.review.user.login
+            });
+            if (!["admin", "write"].includes(reviewer.permission)) {
+              throw new Error("El revisor necesita permiso de escritura");
+            }
+            // Volver a obtener la misma política por API; el workspace ya ejecutó código del PR.
+            const { data: file } = await github.rest.repos.getContent({
+              ...context.repo, path: ".github/scripts/approval-policy.cjs",
+              ref: process.env.TRUSTED_POLICY_SHA
+            });
+            if (file.encoding !== "base64" || typeof file.content !== "string") {
+              throw new Error("No se pudo cargar la política de confianza");
+            }
+            const policy = { exports: {} };
+            new Function("require", "module", "exports", Buffer.from(file.content, "base64").toString("utf8"))(
+              require, policy, policy.exports
+            );
+            const { assertApprovedReview, latestDecision } = policy.exports;
+            const params = { ...context.repo, pull_number: context.payload.pull_request.number };
+            const { data: pr } = await github.rest.pulls.get(params);
+            const reviews = await github.paginate(github.rest.pulls.listReviews, {
+              ...params, per_page: 100
+            });
+            const review = latestDecision(reviews, context.payload.review.user.id);
+            assertApprovedReview(context.payload, pr, review, reviewer.permission);

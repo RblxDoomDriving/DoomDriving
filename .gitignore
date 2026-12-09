@@ -23,5 +23,7 @@ Thumbs.db
 .claude/skills/graphify/
 __pycache__/
 
+# Artefacto de pruebas separado del juego publicado
+tests/.generated/
 # Dependencias locales del plugin OpenCode
 .opencode/node_modules/
