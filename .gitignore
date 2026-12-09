@@ -6,6 +6,10 @@
 *.rbxm
 *.rbxmx
 
+# Generados para el chequeo de tipos (luau-lsp)
+sourcemap.json
+globalTypes.d.luau
+
 # Editor / sistema
 .vscode/
 .DS_Store

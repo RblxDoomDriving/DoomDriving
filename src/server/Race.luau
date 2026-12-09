@@ -15,11 +15,16 @@ type State = {
 	startTime: number,
 	respawnAt: BasePart,
 	flippedFor: number, -- segundos seguidos boca abajo
+	lastPos: Vector3?, -- posición en el muestreo anterior (nil justo después de un respawn)
+	lastPosTime: number,
 }
 
 local Race = {}
 
 local states: { [Player]: State } = {}
+
+-- Margen alrededor de un checkpoint dentro del que debe estar el coche para que cuente el toque.
+local TOUCH_MARGIN = 20
 
 -- Punto a ras de suelo bajo una pieza (spawn o checkpoint).
 local function groundOf(part: BasePart): CFrame
@@ -50,7 +55,7 @@ function Race.start(track: Folder)
 	local minGaps: { number } = {}
 	local prev = spawnPart.Position
 	for i, cp in checkpoints do
-		minGaps[i] = (cp.Position - prev).Magnitude / (Config.MAX_SPEED * Config.SPEED_TOLERANCE)
+		minGaps[i] = (cp.Position - prev).Magnitude / (Config.MAX_SPEED * Config.CHECKPOINT_TOLERANCE)
 		prev = cp.Position
 	end
 
@@ -73,6 +78,7 @@ function Race.start(track: Folder)
 		local now = os.clock()
 		state.lastTime = now
 		state.flippedFor = 0
+		state.lastPos = nil -- el salto al punto de respawn no cuenta como desplazamiento
 		if state.expected == 1 then
 			state.startTime = now
 		end
@@ -97,6 +103,17 @@ function Race.start(track: Folder)
 				return
 			end
 
+			-- El coche lo simula el cliente, y con él sus Touched: se comprueba que esté de verdad en el checkpoint.
+			local root = car and car.PrimaryPart
+			if not root then
+				return
+			end
+			local offset = cp.CFrame:PointToObjectSpace(root.Position)
+			local reach = cp.Size / 2 + Vector3.one * TOUCH_MARGIN
+			if math.abs(offset.X) > reach.X or math.abs(offset.Y) > reach.Y or math.abs(offset.Z) > reach.Z then
+				return
+			end
+
 			local now = os.clock()
 			if not CheckpointRules.isValid(state.expected, state.lastTime, i, now, minGaps[i]) then
 				return
@@ -109,7 +126,12 @@ function Race.start(track: Folder)
 				raceEvent:FireClient(player, "Finish", now - state.startTime)
 				state.expected = 1
 				state.respawnAt = spawnPart
-				task.delay(3, respawn, player)
+				-- Solo si sigue en el mismo coche: si ya reapareció (vuelco, caída), no se le reinicia otra vez.
+				task.delay(3, function()
+					if states[player] == state and state.car == car then
+						respawn(player)
+					end
+				end)
 			else
 				raceEvent:FireClient(player, "Checkpoint", i, #checkpoints)
 			end
@@ -125,14 +147,19 @@ function Race.start(track: Folder)
 			for player, state in states do
 				local root = if state.car then state.car.PrimaryPart else nil
 				if root then
-					local v = root.AssemblyLinearVelocity
-					local flatSpeed = Vector3.new(v.X, 0, v.Z).Magnitude -- ignora la caída libre
+					-- La velocidad la replica el cliente y puede falsearla: se mide el desplazamiento real
+					-- entre muestreos con el reloj del servidor. Solo en horizontal: ignora la caída libre.
+					local now = os.clock()
+					local pos = root.Position
+					local flatSpeed = 0
+					if state.lastPos then
+						local d = pos - state.lastPos
+						flatSpeed = Vector3.new(d.X, 0, d.Z).Magnitude / math.max(now - state.lastPosTime, interval)
+					end
+					state.lastPos = pos
+					state.lastPosTime = now
 					state.flippedFor = if root.CFrame.UpVector.Y < 0.3 then state.flippedFor + interval else 0
-					if
-						root.Position.Y < Config.FALL_Y
-						or flatSpeed > maxSpeed
-						or state.flippedFor >= Config.FLIP_TIME
-					then
+					if pos.Y < Config.FALL_Y or flatSpeed > maxSpeed or state.flippedFor >= Config.FLIP_TIME then
 						respawn(player)
 					end
 				end
@@ -141,7 +168,16 @@ function Race.start(track: Folder)
 	end)
 
 	local function onPlayer(player: Player)
-		states[player] = { car = nil, expected = 1, lastTime = 0, startTime = 0, respawnAt = spawnPart, flippedFor = 0 }
+		states[player] = {
+			car = nil,
+			expected = 1,
+			lastTime = 0,
+			startTime = 0,
+			respawnAt = spawnPart,
+			flippedFor = 0,
+			lastPos = nil,
+			lastPosTime = 0,
+		}
 		player.CharacterAdded:Connect(function(character)
 			character:WaitForChild("Humanoid")
 			task.wait(0.5) -- deja que el personaje termine de cargar

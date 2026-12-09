@@ -40,8 +40,9 @@ Juego de Roblox. Código sincronizado con [Rojo](https://rojo.space).
 El workflow `.github/workflows/ci.yml` se ejecuta en cada push y pull request.
 También se puede ejecutar manualmente desde la pestaña **Actions** de GitHub.
 
-- Instala las versiones de Rojo, Selene, StyLua y Lune definidas en `rokit.toml`.
+- Instala las versiones de Rojo, Selene, StyLua, Lune y luau-lsp definidas en `rokit.toml`.
 - Comprueba el formato con StyLua y analiza el código con Selene.
+- Comprueba los tipos (`--!strict`) con `luau-lsp analyze`.
 - Construye un lugar con Rojo y ejecuta las pruebas de integración sobre ese lugar.
 - Solo si las comprobaciones pasan, guarda el artefacto descargable durante 7 días.
 
@@ -50,6 +51,9 @@ Para ejecutar las mismas comprobaciones localmente, después de `rokit install`:
 ```sh
 stylua --check src tests
 selene src tests
+rojo sourcemap default.project.json --output sourcemap.json
+curl -fsSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.70.1/scripts/globalTypes.d.luau
+luau-lsp analyze --definitions=globalTypes.d.luau --sourcemap=sourcemap.json src
 rojo build default.project.json --output DoomDriving.rbxlx
 lune run tests/integration
 ```

@@ -16,7 +16,8 @@ local Config = {
 	STEER_SIGN = -1, -- shortcut: si gira al revés, cambiar a 1
 
 	-- Anti-trampas (servidor)
-	SPEED_TOLERANCE = 1.25, -- margen sobre MAX_SPEED antes de devolverte al checkpoint
+	SPEED_TOLERANCE = 1.25, -- margen sobre MAX_SPEED antes de devolverte al checkpoint (absorbe el jitter de red)
+	CHECKPOINT_TOLERANCE = 1.1, -- margen sobre MAX_SPEED en el tiempo mínimo entre checkpoints (tramos largos, menos jitter)
 	FALL_Y = -50, -- por debajo de esta altura, respawn
 	FLIP_TIME = 2, -- segundos boca abajo antes de respawn
 

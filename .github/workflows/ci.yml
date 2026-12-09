@@ -31,6 +31,12 @@ jobs:
       - name: Analizar código Luau
         run: selene src tests
 
+      - name: Comprobar tipos (--!strict)
+        run: |
+          rojo sourcemap default.project.json --output sourcemap.json
+          curl -fsSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.70.1/scripts/globalTypes.d.luau
+          luau-lsp analyze --definitions=globalTypes.d.luau --sourcemap=sourcemap.json src
+
       - name: Construir lugar con Rojo
         run: rojo build default.project.json --output DoomDriving.rbxlx
 
