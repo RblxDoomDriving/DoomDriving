@@ -16,9 +16,14 @@ Thumbs.db
 *.blend1
 *.fbx
 
-# Herramientas y resultados locales de Graphify
-.venv-graphify*/
+# Graphify: solo se versionan herramientas; el resto es local
+.graphify/*
+!.graphify/tools/
+.graphify/tools/__pycache__/
 .claude/skills/graphify/
-graphify-out/
-.graphify*
 __pycache__/
+
+# Artefacto de pruebas separado del juego publicado
+tests/.generated/
+# Dependencias locales del plugin OpenCode
+.opencode/node_modules/

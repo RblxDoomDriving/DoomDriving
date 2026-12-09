@@ -35,6 +35,28 @@ Juego de Roblox. Código sincronizado con [Rojo](https://rojo.space).
 2. `rojo serve` (o en VS Code: Ctrl+Shift+P → Rojo: Open menu → Start)
 3. En Studio, abre el lugar del juego y pulsa **Connect** en el plugin de Rojo.
 
+## Práctica de desarrollo: TDD
+
+Usaremos **TDD (Test-Driven Development)** para nuevas funcionalidades y correcciones:
+primero definimos el comportamiento mediante una prueba y después escribimos el código.
+
+1. **Rojo:** escribe una prueba pequeña para el comportamiento esperado, o un caso
+   que reproduzca el bug. Ejecútala y comprueba que falla por el motivo esperado.
+2. **Verde:** implementa únicamente lo necesario para que la prueba pase.
+3. **Refactorizar:** mejora el código y las pruebas sin cambiar el comportamiento,
+   ejecutando de nuevo la suite para mantenerla en verde.
+4. Repite el ciclo en incrementos pequeños antes de abrir el PR.
+
+Las suites unitarias de Luau se escribirán con **TestEZ**. Mantendremos las
+comprobaciones de integración con Lune y separaremos las reglas puras de las
+dependencias del motor para poder probarlas sin simular todo Roblox.
+
+Antes de pedir revisión, ejecuta las pruebas localmente, comprueba formato y
+análisis estático, y describe en el PR los casos cubiertos y las limitaciones.
+No basta con escribir los tests después de implementar para considerar el cambio TDD.
+La ejecución automática de TestEZ tras aprobar un PR no reemplaza el ciclo local
+de desarrollo ni las pruebas de jugabilidad, física y red en Roblox Studio.
+
 ## Integración continua (GitHub Actions)
 
 El workflow `.github/workflows/ci.yml` se ejecuta en cada push y pull request.
@@ -120,6 +142,61 @@ entorno sin dependencias, comprueba los métodos públicos y ejecuta su ciclo de
 vida repetidamente. Estas pruebas validan la API en ejecución, no sustituyen un
 análisis estático de tipos ni pruebas de jugabilidad.
 
+## TDD con TestEZ
+
+Las pruebas unitarias usan **TestEZ**, con una copia versionada y fijada en
+`tests/vendor/`. El runner de Lune carga los módulos del lugar de pruebas construido
+por Rojo; no necesita Python, Wally, Studio ni credenciales de Roblox.
+
+Desde la raíz del repositorio, después de `rokit install`:
+
+```sh
+lune run tests/unit
+lune run tests/runner-checks
+```
+
+La primera suite prueba `CheckpointRules`: orden, duplicados, límites temporales y
+continuación con un reloj reiniciado por el llamador. No prueba el respawn real de
+`Race` ni simula física, `Touched`, replicación o servicios de Roblox.
+
+El ciclo TDD es: escribir un caso que falle, ejecutar `lune run tests/unit`,
+implementar lo mínimo para pasarlo y refactorizar manteniendo los tests en verde.
+Los detalles para añadir suites están en [`tests/README.md`](tests/README.md).
+
+### GitHub Actions: solo después de aprobar el PR
+
+`.github/workflows/testez-approved.yml` ejecuta TestEZ únicamente al recibir una
+revisión **APPROVED** para el commit actual, de un revisor con permiso de escritura.
+Comprueba que el PR siga abierto, no sea borrador y conserve la aprobación y el SHA
+antes y después de las pruebas. El checkout usa el commit aprobado, no una rama
+mutable. No utiliza secretos de Roblox ni permisos de escritura en el token.
+
+El CI habitual sigue ejecutándose en push y PR; no lanza el runner unitario.
+Los comentarios, rechazos y aprobaciones de commits antiguos no ejecutan TestEZ
+ni generan el check obligatorio como un job omitido exitoso.
+
+**Configuración necesaria en GitHub (no se aplica al editar el YAML):**
+
+En **Settings → Branches / Rules → Rulesets**, protege `main` con:
+
+1. Pull request obligatorio y al menos **una aprobación**.
+2. **Dismiss stale pull request approvals when new commits are pushed**.
+3. **Require approval of the most recent reviewable push**.
+4. Checks obligatorios: **Validar y construir** y **TestEZ aprobado**
+   (selecciona GitHub Actions como fuente esperada).
+5. Rama actualizada antes del merge y sin bypass de estas reglas para quienes
+   deban quedar sujetos a ellas.
+
+El check `TestEZ aprobado` debe haber aparecido al menos una vez para seleccionarlo
+en la interfaz. No selecciones `TestEZ sin ejecución`: es solo el nombre del job
+omitido para revisiones que no autorizan pruebas.
+Si se añaden commits, hay que aprobar el nuevo commit y volver a pasar TestEZ.
+No actives auto-merge sin estas reglas: el workflow por sí solo no bloquea merges.
+
+Los forks pueden requerir autorización adicional para ejecutar Actions; esa
+autorización **no sustituye** la aprobación del código. Esta configuración no está
+preparada para merge queue (`merge_group`); requeriría un flujo específico.
+
 ## Graphify (administración del conocimiento del repositorio)
 
 [Graphify](https://github.com/Graphify-Labs/graphify) genera grafos de conocimiento,
@@ -136,7 +213,7 @@ forma parte de las validaciones de CI.
 3. Desde la raíz del repositorio ejecuta:
 
    ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File tools/graphify/setup.ps1
+   powershell -NoProfile -ExecutionPolicy Bypass -File .graphify/tools/setup.ps1
    ```
 
 El instalador descarga las dependencias y copia la skill local de Claude. La
@@ -144,8 +221,8 @@ skill adaptada para OpenCode y su comando ya se incluyen en el repositorio.
 Para comprobar la instalación sin generar un grafo ni consumir tokens:
 
 ```powershell
-& .\.venv-graphify-py312\Scripts\python.exe -c "import graphify; from graphify.cluster import cluster; print('Graphify OK')"
-& .\.venv-graphify-py312\Scripts\python.exe tools/graphify/prepare_corpus.py
+& .\.graphify\.venv\Scripts\python.exe -c "import graphify; from graphify.cluster import cluster; print('Graphify OK')"
+& .\.graphify\.venv\Scripts\python.exe .graphify/tools/prepare_corpus.py
 ```
 
 ### Usar desde OpenCode
@@ -161,7 +238,7 @@ Espera a que termine la extracción y la generación de los resultados. Preparar
 corpus por sí solo **no crea el HTML ni el informe**. Después puedes usar:
 
 ```text
-/graphify .graphify-corpus --update
+/graphify .graphify/corpus --update
 /graphify query "¿Qué módulos participan en la carrera?"
 /graphify explain "Config"
 /graphify path "Race" "Vehicles"
@@ -170,7 +247,7 @@ corpus por sí solo **no crea el HTML ni el informe**. Después puedes usar:
 | Comando | Para qué sirve |
 |---|---|
 | `/graphify` | Preparar el corpus y generar el grafo completo |
-| `/graphify .graphify-corpus --update` | Preparar el corpus y actualizar el grafo existente con los cambios |
+| `/graphify .graphify/corpus --update` | Preparar el corpus y actualizar el grafo existente con los cambios |
 | `/graphify query "pregunta"` | Consultar relaciones registradas en el grafo |
 | `/graphify explain "concepto"` | Explicar un componente y sus conexiones |
 | `/graphify path "origen" "destino"` | Buscar una conexión entre dos conceptos |
@@ -184,7 +261,7 @@ herramientas de OpenCode. **No necesitas Claude Code ni una cuenta de Anthropic*
 para esta opción. La skill usa directamente el Python del entorno aislado, sin
 necesidad de activarlo. Si no aparece el comando, utiliza `/reload`.
 
-La primera ejecución prepara `.graphify-corpus/`: copias Markdown de los scripts,
+La primera ejecución prepara `.graphify/corpus/`: copias Markdown de los scripts,
 el README y el proyecto Rojo, con su ruta de origen. Así los scripts Luau pueden
 participar en la **extracción semántica**, aunque Graphify no tenga un parser AST
 de Luau. No se modifica ningún archivo del juego. Tras eliminar o mover módulos,
@@ -198,13 +275,13 @@ juego**. El flujo es:
 ```text
 src/**/*.luau, src/**/*.lua + README.md + default.project.json
                          |
-           tools/graphify/prepare_corpus.py
+           .graphify/tools/prepare_corpus.py
                          |
-                .graphify-corpus/*.md
+                .graphify/corpus/*.md
                          |
        /graphify: extracción semántica con el modelo
                          |
-          graphify-out/: grafo, informe y visualización
+          .graphify/output/: grafo, informe y visualización
 ```
 
 - El exportador lee los scripts dentro de `src/` y añade el README y el proyecto
@@ -212,7 +289,7 @@ src/**/*.luau, src/**/*.lua + README.md + default.project.json
 - No modifica scripts, no sincroniza con Studio y no cambia el lugar de Roblox.
 - La skill utiliza esas copias para identificar componentes y relaciones, por
   ejemplo entre `Race`, `Vehicles`, `Track`, `Config` y el cliente.
-- `tests/`, `.github/workflows/` y `tools/` no se exportan por defecto; pueden
+- `tests/`, `.github/workflows/` y `.graphify/tools/` no se exportan por defecto; pueden
   aparecer como conceptos documentados en el README, pero eso no equivale a
   analizar sus implementaciones.
 - Los mapas de Team Create, modelos de Blender y archivos locales de Roblox
@@ -221,35 +298,70 @@ src/**/*.luau, src/**/*.lua + README.md + default.project.json
 **Flujo recomendado al cambiar código:**
 
 1. Consulta el grafo para localizar componentes relacionados con tu cambio.
-2. Edita los archivos originales de `src/`, no las copias de `.graphify-corpus/`.
+2. Edita los archivos originales de `src/`, no las copias de `.graphify/corpus/`.
 3. Ejecuta las comprobaciones de **Integración continua** y prueba la jugabilidad
    en Roblox Studio cuando corresponda.
-4. Actualiza el grafo con `/graphify .graphify-corpus --update`. Si moviste o
+4. Actualiza el grafo con `/graphify .graphify/corpus --update`. Si moviste o
    eliminaste módulos, reconstruye con `/graphify`.
 5. Revisa el informe y las referencias originales antes de tomar decisiones.
 
-La actualización no es automática al guardar o hacer commit: no hay hooks ni un
-watcher activados. En OpenCode, la skill vuelve a preparar el corpus antes de
-generar o actualizar el grafo.
+La actualización no es automática al guardar o hacer commit. El hook de contexto
+descrito abajo no ejecuta extracción ni instala un watcher. En OpenCode, la skill
+vuelve a preparar el corpus antes de generar o actualizar el grafo.
+
+### Política y hooks para todos los agentes
+
+La política única está en `.graphify/tools/agent-policy.md`. `AGENTS.md` dirige a
+ella a los clientes compatibles, y el plugin local `.opencode/plugins/graphify/`
+la incorpora automáticamente en OpenCode **2.4.5 / V2**:
+
+- Hooks `context`, `compaction` y `generate`, sin listas de agentes ni proveedores.
+  Incluye Build, Plan, agentes personalizados y subagentes en este worktree.
+  No se añade a la generación de títulos.
+- Lee la política y comprueba la existencia del grafo y Python en el directorio
+  de la sesión en cada llamada. No carga el grafo completo ni asegura su vigencia.
+- No altera permisos, herramientas ni modelos; no lanza Python, extracción, otros
+  clientes de IA, hooks de Git ni actualizaciones automáticas.
+- Si falta el grafo, el agente continúa con las fuentes. Para generarlo se sigue
+  usando `/graphify`; cada worktree necesita su propio entorno y resultados.
+
+OpenCode descubre el plugin local automáticamente; su dependencia está fijada en
+`.opencode/package.json`. Si necesitas instalarla manualmente:
+
+```powershell
+npm ci --prefix .opencode --ignore-scripts
+```
+
+Usa `/reload` si el plugin no aparece. Para cambiar el comportamiento de todos
+los agentes edita solo la política compartida, no cada agente.
+En otros clientes, `AGENTS.md` comparte instrucciones, **no instala hooks nativos**;
+si no leen ese archivo, incluye la política explícitamente en sus instrucciones.
+No se modifica la configuración global ni la de Claude Code.
+
+Pruebas offline del adaptador (Node.js 24, sin Graphify ni consumo de tokens):
+
+```powershell
+node --test .graphify/tools/test_agent_hooks.mjs
+```
 
 ### Abrir el gráfico y el informe
 
-Los resultados se guardan en `graphify-out/`, dentro de la raíz del repositorio:
+Los resultados se guardan en `.graphify/output/`, dentro de la raíz del repositorio:
 
 | Archivo o carpeta | Contenido |
 |---|---|
-| `graphify-out/graph.html` | Gráfico interactivo para abrir en el navegador |
-| `graphify-out/GRAPH_REPORT.md` | Resumen, componentes centrales, comunidades y preguntas sugeridas |
-| `graphify-out/graph.json` | Grafo persistente utilizado para las consultas |
-| `graphify-out/obsidian/` | Notas y canvas para abrir como bóveda en Obsidian |
+| `.graphify/output/graph.html` | Gráfico interactivo para abrir en el navegador |
+| `.graphify/output/GRAPH_REPORT.md` | Resumen, componentes centrales, comunidades y preguntas sugeridas |
+| `.graphify/output/graph.json` | Grafo persistente utilizado para las consultas |
+| `.graphify/output/obsidian/` | Notas y canvas para abrir como bóveda en Obsidian |
 
 Desde PowerShell, situado en la raíz del repositorio:
 
 ```powershell
-Start-Process .\graphify-out\graph.html
+Start-Process .\.graphify\output\graph.html
 ```
 
-Abre `graphify-out/GRAPH_REPORT.md` en tu editor para leer el informe. Estos archivos
+Abre `.graphify/output/GRAPH_REPORT.md` en tu editor para leer el informe. Estos archivos
 son locales e ignorados por Git: al clonar el repositorio tienes que generarlos.
 
 **Si no aparecen los archivos:**
@@ -257,7 +369,7 @@ son locales e ignorados por Git: al clonar el repositorio tienes que generarlos.
 - Comprueba que la ejecución haya terminado, no solo la preparación del corpus.
 - Si OpenCode está en modo **Plan**, cambia a **Build** y pide que continúe la
   generación; Plan no puede escribir el corpus ni los resultados.
-- Si falta el entorno Python, ejecuta de nuevo `tools/graphify/setup.ps1` como
+- Si falta el entorno Python, ejecuta de nuevo `.graphify/tools/setup.ps1` como
   se indica en la instalación.
 - Si hay una extracción guardada pero faltan HTML e informe, pide a OpenCode
   «Continúa la generación de Graphify y comprueba los archivos de salida».
@@ -267,13 +379,13 @@ son locales e ignorados por Git: al clonar el repositorio tienes que generarlos.
 Prepara el mismo corpus, activa el entorno y abre Claude Code desde esa terminal:
 
 ```powershell
-& .\.venv-graphify-py312\Scripts\python.exe tools/graphify/prepare_corpus.py
-. .\.venv-graphify-py312\Scripts\Activate.ps1
+& .\.graphify\.venv\Scripts\python.exe .graphify/tools/prepare_corpus.py
+. .\.graphify\.venv\Scripts\Activate.ps1
 claude
 ```
 
-Dentro de Claude Code utiliza `/graphify .graphify-corpus` o
-`/graphify .graphify-corpus --update`. Vuelve a preparar el corpus antes de actualizar.
+Dentro de Claude Code utiliza `/graphify .graphify/corpus` o
+`/graphify .graphify/corpus --update`. Vuelve a preparar el corpus antes de actualizar.
 Si PowerShell bloquea la activación, abre una terminal con
 `powershell -NoProfile -ExecutionPolicy Bypass` y ejecuta allí estos comandos;
 no hace falta cambiar permanentemente la política del sistema.
@@ -287,13 +399,47 @@ skill de Claude únicamente en `.claude/skills/graphify/`. Si hace falta, uv des
 La copia local de la skill usa `python` en lugar de `python3` para Windows.
 No modifica la configuración global de Claude ni instala hooks de Git.
 
-Los resultados quedan en `graphify-out/` (HTML, JSON e informes) y se excluyen de
+Los resultados quedan en `.graphify/output/` (HTML, JSON e informes) y se excluyen de
 Git junto con el corpus, el entorno y la skill generada de Claude. Las definiciones
 de OpenCode y los instaladores sí se versionan para compartir el entorno.
 Graphify **no dispone de análisis AST nativo para Luau** en esta versión:
 el grafo semántico ayuda con documentación y planificación, no sustituye las pruebas
 del juego. La extracción semántica utiliza el proveedor del cliente elegido:
 revisa los archivos que incluyas y el consumo de tu cuenta antes de ejecutarla.
+
+### Una única carpeta de trabajo
+
+```text
+.graphify/
+├── tools/       # Scripts y dependencias fijadas; versionados
+├── .venv/       # Python aislado; local
+├── corpus/      # Copias Markdown; locales
+└── output/      # Grafo, HTML, informe y Obsidian; locales
+    ├── cache/
+    ├── memory/  # Consultas guardadas
+    └── work/    # Fragmentos y temporales de extracción
+```
+
+Solo `.graphify/tools/` se guarda en Git dentro de `.graphify/`. La skill, el comando
+y el plugin permanecen en `.opencode/` para su descubrimiento; `AGENTS.md` remite a
+la política común sin duplicarla.
+La copia opcional de la skill para Claude permanece en `.claude/skills/graphify/`.
+Los scripts trabajan desde la raíz del repositorio y conservan las rutas originales
+de `source_file`; no hay que mover ni modificar `src/`.
+
+Para migrar una instalación con la distribución anterior:
+
+```powershell
+& .\.venv-graphify-py312\Scripts\python.exe .graphify/tools/migrate.py
+powershell -NoProfile -ExecutionPolicy Bypass -File .graphify/tools/setup.ps1
+& .\.graphify\.venv\Scripts\python.exe .graphify/tools/prepare_corpus.py
+```
+
+El migrador conserva resultados, caché, consultas y temporales, verifica su contenido
+y no sobrescribe destinos existentes. El instalador recrea el entorno, no lo mueve.
+Tras comprobar la instalación nueva, se puede retirar el entorno anterior.
+El grafo conservado sigue siendo consultable, pero sus referencias documentales
+son históricas: reconstruye con `/graphify` para actualizarlas.
 
 ## Estructura
 
