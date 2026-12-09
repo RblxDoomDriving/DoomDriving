@@ -136,6 +136,7 @@ function Phone.start(playerGui: PlayerGui)
 	local current = 1
 	local liked: { [number]: boolean } = {}
 	local player: any = nil -- ClipPlayer del clip en pantalla
+	local built: { [number]: any } = {}
 
 	local function render()
 		local clip = Clips[current]
@@ -146,9 +147,16 @@ function Phone.start(playerGui: PlayerGui)
 			`{if isLiked then "❤️" else "🤍"}\n{ClipPlayer.format(clip.likes + (if isLiked then 1 else 0))}`
 		if not player or player.clip ~= clip then
 			if player then
-				player:destroy() -- limpia escena, sonidos y gatos del clip anterior
+				player:setAudible(false)
+				player.root.Visible = false -- oculto no se dibuja ni se anima
 			end
-			player = ClipPlayer.new(video, clip)
+			-- Se guardan las escenas ya construidas: volver a un clip no repite la construcción.
+			-- shortcut: con 6 clips (~100 piezas cada uno) caben todos; con muchos más, guardar solo los vecinos.
+			player = built[current] or ClipPlayer.new(video, clip)
+			built[current] = player
+			player.root.Visible = true
+			player.t0 = os.clock() -- como en TikTok, el clip empieza de cero al volver
+			player.lastT = -1
 			player:setAudible(raised)
 		end
 	end
@@ -216,10 +224,14 @@ function Phone.start(playerGui: PlayerGui)
 		end
 	end)
 
-	-- Los clips se animan siempre (el móvil bajado sigue asomando); el sonido solo con el móvil subido.
+	-- Bajado, el móvil asoma pequeño e inclinado: basta animarlo a 15 fps para que siga vivo y
+	-- ahorramos ~3/4 de los step y del redibujado del ViewportFrame. Subido, cada frame.
+	local nextStep = 0
 	RunService.RenderStepped:Connect(function()
-		if player then
-			player:step(os.clock())
+		local now = os.clock()
+		if player and (raised or now >= nextStep) then
+			nextStep = now + 1 / 15
+			player:step(now)
 			progressFill.Size = UDim2.fromScale(player:progress(), 1)
 		end
 	end)

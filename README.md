@@ -280,6 +280,15 @@ Los vídeos del móvil (`src/client/Phone.luau`) son escenas 3D animadas en bucl
 Para añadir un clip: decorado en `SceneBuilder`, animación en `SceneScripts` y entrada en `Clips`.
 Música y efectos solo suenan con el móvil subido.
 
+Reglas para quien crea clips (DOO-11; límites provisionales hasta medir en un móvil de gama baja):
+
+- Una sola forma: escena por código en `ViewportFrame`. Nada de vídeo subido ni spritesheets.
+- Los personajes se crean una vez: los gatos en `SceneBuilder` (placeholder) y se animan con
+  `ctx.spawnCat`; lo que `init` crea (p. ej. un Blocky) no se crea también en el decorado.
+- Hasta ~150 piezas por escena (las actuales tienen entre 85 y 118) y 8-9 s de duración.
+- `update(ctx, S, t)` debe depender solo de `t`: los clips se guardan y se reinician al volver.
+- Para medir un clip nuevo: `PHONE_BENCH = true` en `Config` y leer las líneas `[ClipBench]`.
+
 ## Reglas
 
 - **Código en el repo, mapas y builds en Team Create.** No editar scripts directamente en Studio.
