@@ -53,6 +53,9 @@ jobs:
       - name: Validar integración del lugar construido
         run: lune run tests/integration
 
+      - name: Validar contratos de los siete módulos
+        run: lune run tests/modules
+
       - name: Guardar lugar generado
         uses: actions/upload-artifact@v4
         with:

@@ -65,6 +65,7 @@ También se puede ejecutar manualmente desde la pestaña **Actions** de GitHub.
 - Instala las versiones de Rojo, Selene, StyLua y Lune definidas en `rokit.toml`.
 - Comprueba el formato con StyLua y analiza el código con Selene.
 - Construye un lugar con Rojo y ejecuta las pruebas de integración sobre ese lugar.
+- Valida las interfaces mínimas de los siete módulos vacíos incluidos en el build.
 - Solo si las comprobaciones pasan, guarda el artefacto descargable durante 7 días.
 
 Para ejecutar las mismas comprobaciones localmente, después de `rokit install`:
@@ -74,6 +75,7 @@ stylua --check src tests
 selene src tests
 rojo build default.project.json --output DoomDriving.rbxlx
 lune run tests/integration
+lune run tests/modules
 ```
 
 Si falla el formato, ejecuta `stylua src tests` y revisa los cambios antes de subirlos.
@@ -84,6 +86,7 @@ Los scripts usan saltos de línea LF, definidos también en `.gitattributes`.
 `tests/integration.luau` abre el archivo generado por Rojo y comprueba:
 
 - La ubicación y clase de los scripts de servidor, cliente y módulos compartidos.
+- La existencia de la carpeta `ReplicatedStorage.Shared.Assets`.
 - Que cada archivo Luau/Lua de las carpetas sincronizadas esté incluido, sin cambios
   de contenido, duplicados ni scripts inesperados.
 - Que las rutas `require(script.*)` y `require(ReplicatedStorage.*)` actuales
@@ -105,6 +108,39 @@ El artefacto se descarga desde la ejecución del workflow en **Actions**. Solo c
 lo definido en `default.project.json`: **no incluye los mapas o builds de Team Create**.
 El workflow no publica en Roblox ni necesita credenciales de Roblox; las pruebas de
 jugabilidad se siguen realizando en Roblox Studio.
+
+### Módulos e interfaces iniciales
+
+Los siguientes `ModuleScript` son **esqueletos sin lógica**. Cada uno exporta su
+tipo Luau `Interface` y devuelve una tabla con funciones vacías:
+
+| Función | Firma | Responsabilidad futura |
+|---|---|---|
+| `init` | `() -> ()` | Preparar el módulo |
+| `start` | `() -> ()` | Activar el sistema |
+| `destroy` | `() -> ()` | Liberar sus recursos |
+
+Se llaman con punto (`Modulo.init()`), sin argumentos ni valores de retorno.
+Estas interfaces son contratos de código, no pantallas ni elementos gráficos.
+
+| Sistema | Archivo | Relación con la implementación actual |
+|---|---|---|
+| Conducción | `src/client/Driving.luau` | `Drive` sigue activo |
+| Carretera | `src/server/Road.luau` | `Track` sigue activo |
+| Obstáculos | `src/server/Obstacles.luau` | Permanecen en `Track` |
+| Partida | `src/server/Match.luau` | `Race` sigue activo |
+| HUD | `src/client/HUD.luau` | Permanece en `init.client.luau` |
+| Móvil | `src/client/Mobile.luau` | `Phone` sigue activo; es el teléfono del juego |
+| Perfil | `src/server/Profile.luau` | Sin persistencia implementada |
+
+No se cargan desde los puntos de entrada todavía: no reemplazan los sistemas
+actuales ni crean conexiones, UI, instancias o guardados. La migración de lógica
+se realizará por separado. Los vehículos siguen gestionados por `Vehicles`.
+
+`tests/modules.luau` carga los siete esqueletos desde el lugar construido, en un
+entorno sin dependencias, comprueba los métodos públicos y ejecuta su ciclo de
+vida repetidamente. Estas pruebas validan la API en ejecución, no sustituyen un
+análisis estático de tipos ni pruebas de jugabilidad.
 
 ## TDD con TestEZ
 
@@ -409,9 +445,44 @@ son históricas: reconstruye con `/graphify` para actualizarlas.
 
 | Carpeta | Va a | Para qué |
 |---|---|---|
-| `src/server` | ServerScriptService | Lógica del servidor (daño, puntos, guardado) |
-| `src/client` | StarterPlayerScripts | Controles, cámara, interfaz |
+| `src/server` | ServerScriptService.Server | Lógica del servidor (vehículos, carretera, obstáculos, partida y guardado de perfiles) |
+| `src/client` | StarterPlayer.StarterPlayerScripts.Client | Controles de conducción, cámara, HUD y teléfono del juego |
 | `src/shared` | ReplicatedStorage.Shared | Config y módulos comunes |
+| `src/shared/Assets` | ReplicatedStorage.Shared.Assets | Recursos compartidos sincronizados con Rojo |
+
+Mantenemos la separación **cliente / servidor / compartido**. Dentro de cada lado,
+agruparemos por funcionalidad cuando un sistema necesite varios archivos; no hace
+falta crear una carpeta por cada módulo pequeño. Una misma funcionalidad puede tener
+una parte cliente y otra servidor.
+
+```text
+src/
+├── client/
+│   └── init.client.luau
+├── server/
+│   └── init.server.luau
+└── shared/
+    ├── Assets/
+    │   └── README.md
+    └── Config.luau
+```
+
+El árbol muestra las carpetas base y los puntos de entrada, no todos los módulos.
+Los módulos actuales conservan sus nombres y ubicaciones. Los scripts de inicio
+`init.client.luau` e `init.server.luau` coordinan la carga de los sistemas.
+
+- **Cliente:** entrada del jugador y presentación. No decide recompensas ni guarda perfiles.
+- **Servidor:** reglas de partida, validaciones y datos persistentes.
+- **Compartido:** configuración, tipos y utilidades que necesiten ambos lados.
+  Todo lo incluido en `ReplicatedStorage` es accesible para los clientes: no guardar
+  secretos ni datos privados de perfiles aquí.
+- **Assets:** recursos reutilizables que deban estar disponibles para ambos lados.
+  Consulta [`src/shared/Assets/README.md`](src/shared/Assets/README.md) para conocer
+  los formatos y límites. No sustituye los mapas y builds de Team Create ni la
+  carpeta externa de archivos fuente de Blender.
+
+Rojo ya sincroniza todo `src/shared`; no se necesita añadir un montaje por recurso.
+Los archivos Markdown documentan el repositorio y no se convierten en instancias de Roblox.
 
 ## Reglas
 
