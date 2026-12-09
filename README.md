@@ -497,6 +497,39 @@ Los vídeos del móvil (`src/client/Phone.luau`) son escenas 3D animadas en bucl
 Para añadir un clip: decorado en `SceneBuilder`, animación en `SceneScripts` y entrada en `Clips`.
 Música y efectos solo suenan con el móvil subido.
 
+Reglas para quien crea clips (DOO-11; límites provisionales hasta medir en un móvil de gama baja):
+
+- Una sola forma: escena por código en `ViewportFrame`. Nada de vídeo subido ni spritesheets.
+- Los personajes se crean una vez: los gatos en `SceneBuilder` (placeholder) y se animan con
+  `ctx.spawnCat`; lo que `init` crea (p. ej. un Blocky) no se crea también en el decorado.
+- Hasta ~150 piezas por escena (las actuales tienen entre 85 y 118) y 8-9 s de duración.
+- `update(ctx, S, t)` debe depender solo de `t`: los clips se guardan y se reinician al volver.
+- Para medir un clip nuevo: `PHONE_BENCH = true` en `Config` y leer las líneas `[ClipBench]`.
+
+#### Benchmark de clips (`src/client/ClipBench.luau`)
+
+Herramienta de desarrollo, apagada por defecto. Para usarla:
+
+1. Pon `PHONE_BENCH = true` en `src/shared/Config.luau` (no lo subas así).
+2. `rojo build default.project.json --output DoomDriving.rbxlx`, ábrelo en Studio y pulsa Play.
+3. Espera unos 90 s y copia las líneas `[ClipBench]` de Output (F9 en un dispositivo real).
+
+Imprime, por clip, el tiempo de construirlo, cambiarlo y animarlo; conduciendo, el coste de
+dibujado y la memoria sin móvil, con el móvil bajado y subido; y la misma medida para las tres
+formas de mostrar un clip. Resultado en PC (Roblox Studio, DOO-11):
+
+| | Escena 3D (`ViewportFrame`) | Vídeo (`VideoFrame`) | Spritesheet |
+|---|---|---|---|
+| Dibujado, CPU por frame | 2,62–2,66 ms | 2,52–2,69 ms | 2,30–2,49 ms |
+| Tiempo de carga | 1,2–1,5 ms | 200–650 ms | 5–6 ms en memoria |
+| Memoria añadida | 2–4 MB | ~20 MB | ~26 MB |
+| Descarga | 0 (solo sonidos) | el vídeo entero | ~1–4 MB por clip (estimación) |
+| Coste de producir | código | 2.000 Robux por vídeo | 4 imágenes por clip |
+
+Las tres van a 60 fps en PC. El vídeo medido es el de ejemplo de la documentación de Roblox y el
+spritesheet son hojas generadas en memoria. Falta medir en un móvil de gama baja: el simulador de
+dispositivos de Studio usa el hardware del PC y da los mismos números.
+
 ## Reglas
 
 - **Código en el repo, mapas y builds en Team Create.** No editar scripts directamente en Studio.
