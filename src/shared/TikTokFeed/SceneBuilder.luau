@@ -2,9 +2,8 @@
 -- SceneBuilder: construye en tiempo de ejecución el decorado de cada clip (sin archivos .rbxm).
 -- Uso: local model = SceneBuilder.build("Vasito") -- Model nuevo, sin padre; nil si no existe.
 -- Coordenadas: cada escena está centrada en el origen; la cámara mira desde +Z hacia -Z.
--- Los gatos se crean como "placeholder" y SceneScripts los sustituye con Cat.fromPlaceholder.
+-- Los gatos se crean como "placeholder" y SceneScripts los anima con Cat.fromPlaceholder (reutiliza sus piezas).
 local Cat = require(script.Parent.CatFactory)
-local Blocky = require(script.Parent.BlockyFactory)
 local Props = require(script.Parent.Props)
 
 local Builder = {}
@@ -162,10 +161,7 @@ function builders.Gatito()
 	Props.Plant(m, CF(-9, 0, -9))
 	Props.Frame(m, CF(-5, 8, -11.7), { color = Color3.fromRGB(255, 180, 200) })
 	Props.Frame(m, CF(5, 8, -11.7), { color = Color3.fromRGB(180, 230, 200) })
-	local bl = Blocky.new({ name = "Blocky" })
-	bl.state.root = CF(0, 0, 0) * FACE_CAM
-	bl:Apply()
-	bl.Model.Parent = m
+	-- El Blocky lo crea SceneScripts.Gatito.init; construirlo aquí también era trabajo tirado (DOO-11).
 	placeholderCat(
 		m,
 		"Kitten",
