@@ -72,6 +72,35 @@ local configLoader = assert(loadstring(configModule.Source, "Config"))
 getfenv(configLoader).Enum = roblox.Enum
 local config = configLoader()
 
+-- Carriles, medidas y controles (docs/contratos.md): Config es la única fuente.
+check(config.LANE_COUNT == 3 and config.LANE_WIDTH == 12, "El contrato fija 3 carriles de 12 studs")
+check(#config.LANE_X == config.LANE_COUNT, "LANE_X debe tener un centro por carril")
+for lane, x in config.LANE_X do
+	-- El carril 1 es el de la izquierda del conductor; avanzando hacia +Z, la izquierda es +X.
+	local expectedX = ((config.LANE_COUNT + 1) / 2 - lane) * config.LANE_WIDTH
+	check(x == expectedX, `Centro del carril {lane} fuera de sitio: {x}`)
+end
+check(config.ROAD_WIDTH == config.LANE_COUNT * config.LANE_WIDTH, "ROAD_WIDTH debe ser la suma de los carriles")
+check(config.LANE_X[config.LANE_START] == 0, "Se empieza en el carril central")
+check(
+	config.CAR_WIDTH + 2 * config.LANE_MARGIN <= config.LANE_WIDTH,
+	"El coche no cabe en un carril con el margen acordado"
+)
+for _, key in { "LANE_LEFT_KEYS", "LANE_RIGHT_KEYS" } do
+	check(#config[key] == 2, `{key}: una letra y una flecha`)
+end
+for _, key in { "REEL_PREV_KEY", "REEL_NEXT_KEY", "PHONE_KEY", "LIKE_KEY" } do
+	check(config[key] ~= nil, `Falta el control {key}`)
+end
+check(config.SWIPE_MIN > 0, "SWIPE_MIN debe ser positivo")
+
+-- El coche provisional se construye con las medidas del contrato, no con números sueltos.
+local vehiclesSource = resolve(place, "ServerScriptService.Server.Vehicles").Source
+check(vehiclesSource:find("Config.CAR_WIDTH", 1, true) ~= nil, "Vehicles debe usar Config.CAR_WIDTH")
+local trackSource = resolve(place, "ServerScriptService.Server.Track").Source
+check(trackSource:find("Config.ROAD_WIDTH", 1, true) ~= nil, "Track debe usar Config.ROAD_WIDTH")
+check(trackSource:find("Config.LANE_X", 1, true) ~= nil, "Track debe colocar los obstáculos con Config.LANE_X")
+
 for instance, path in scripts do
 	-- Contratos estáticos de las rutas require actualmente usadas por el juego.
 	-- No es un parser general de Luau: cubre script.* y ReplicatedStorage.*.

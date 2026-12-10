@@ -484,6 +484,12 @@ Los módulos actuales conservan sus nombres y ubicaciones. Los scripts de inicio
 Rojo ya sincroniza todo `src/shared`; no se necesita añadir un montaje por recurso.
 Los archivos Markdown documentan el repositorio y no se convierten en instancias de Roblox.
 
+### Contratos entre épicas
+
+Los acuerdos que comparten varias épicas (carriles, medidas, controles y entorno de la
+carretera) están en [`docs/contratos.md`](docs/contratos.md). Los valores viven en
+`src/shared/Config.luau`.
+
 ### Feed del móvil (`src/shared/TikTokFeed`)
 
 Los vídeos del móvil (`src/client/Phone.luau`) son escenas 3D animadas en bucle dentro de un

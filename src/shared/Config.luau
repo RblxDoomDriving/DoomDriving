@@ -1,5 +1,8 @@
 --!strict
 -- Constantes compartidas entre servidor y cliente.
+local LANE_COUNT = 3
+local LANE_WIDTH = 12 -- studs
+
 local Config = {
 	VERSION = "0.2.0",
 
@@ -15,10 +18,29 @@ local Config = {
 	DRIVE_SIGN = -1, -- shortcut: si el coche va marcha atrás con W, cambiar a 1
 	STEER_SIGN = -1, -- shortcut: si gira al revés, cambiar a 1
 
+	-- Carriles y medidas (contrato: docs/contratos.md). La carretera está centrada en X = 0 y se avanza hacia +Z.
+	LANE_COUNT = LANE_COUNT,
+	LANE_WIDTH = LANE_WIDTH,
+	-- Centro de cada carril en X. El 1 es el de la izquierda del conductor: mirando a +Z, la izquierda es +X.
+	LANE_X = table.freeze({ 12, 0, -12 }),
+	LANE_START = 2, -- se empieza en el carril central
+	ROAD_WIDTH = LANE_COUNT * LANE_WIDTH, -- solo carriles, sin arcén
+	ROAD_Y = 0.2, -- altura de la superficie: 0.2 sobre el suelo (Y = 0) para que no parpadee (z-fighting)
+	CAR_WIDTH = 8, -- ancho máximo de cualquier coche, ruedas incluidas
+	LANE_MARGIN = 2, -- hueco mínimo entre el coche centrado y cada borde de su carril
+
 	-- Anti-trampas (servidor)
 	SPEED_TOLERANCE = 1.25, -- margen sobre MAX_SPEED antes de devolverte al checkpoint
 	FALL_Y = -50, -- por debajo de esta altura, respawn
 	FLIP_TIME = 2, -- segundos boca abajo antes de respawn
+
+	-- Controles (contrato: docs/contratos.md). Táctil: deslizar a los lados fuera del móvil cambia de carril;
+	-- deslizar arriba o abajo sobre el móvil pasa reels. La rueda del ratón también pasa reels.
+	LANE_LEFT_KEYS = table.freeze({ Enum.KeyCode.A, Enum.KeyCode.Left }),
+	LANE_RIGHT_KEYS = table.freeze({ Enum.KeyCode.D, Enum.KeyCode.Right }),
+	REEL_PREV_KEY = Enum.KeyCode.W,
+	REEL_NEXT_KEY = Enum.KeyCode.S,
+	SWIPE_MIN = 40, -- píxeles mínimos para que un deslizamiento cuente
 
 	-- Móvil
 	PHONE_KEY = Enum.KeyCode.F,

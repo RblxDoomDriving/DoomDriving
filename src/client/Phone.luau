@@ -20,7 +20,6 @@ local LOWERED = UDim2.fromScale(0.03, 1.3)
 local RAISED = UDim2.fromScale(0.04, 0.96)
 local LOWERED_TILT = -8
 local TWEEN = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local SWIPE_MIN = 40 -- píxeles
 
 local function label(parent: Instance, text: string, y: number, height: number): TextLabel
 	local l = Instance.new("TextLabel")
@@ -211,7 +210,7 @@ function Phone.start(playerGui: PlayerGui)
 		end
 		local dy = input.Position.Y - swipeStartY
 		swipeStartY = nil
-		if raised and math.abs(dy) > SWIPE_MIN then
+		if raised and math.abs(dy) > Config.SWIPE_MIN then
 			scroll(if dy < 0 then 1 else -1) -- deslizar hacia arriba = siguiente
 		end
 	end)
