@@ -8,6 +8,12 @@
       },
       "Source": {
         "$className": "Folder",
+        "PhoneRules": {
+          "$path": "../src/client/PhoneRules.luau"
+        },
+        "UIIcons": {
+          "$path": "../src/client/UIIcons.luau"
+        },
         "CheckpointRules": {
           "$path": "../src/server/CheckpointRules.luau"
         }

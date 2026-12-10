@@ -94,6 +94,7 @@ Los scripts usan saltos de línea LF, definidos también en `.gitattributes`.
 - Que los mensajes `Checkpoint`, `Finish` y `Respawn` coincidan entre servidor y cliente.
 - El módulo real de checkpoints del build: orden, duplicados, tiempos mínimos,
   meta y continuación tras respawn mediante una secuencia de prueba.
+- Que cada `UIIcons.CLAVE` usada exista en `src/client/UIIcons.luau` y que `PHONE_BENCH` esté apagado.
 
 Las comprobaciones de rutas y mensajes son estáticas y cubren los patrones actuales;
 si se adopta otro patrón, hay que ampliar las pruebas. No ejecutan `Race.start` ni
@@ -158,6 +159,11 @@ lune run tests/runner-checks
 La primera suite prueba `CheckpointRules`: orden, duplicados, límites temporales y
 continuación con un reloj reiniciado por el llamador. No prueba el respawn real de
 `Race` ni simula física, `Touched`, replicación o servicios de Roblox.
+
+Las suites `PhoneRules` y `UIIcons` cubren el móvil: qué icono, color y contador enseña
+el corazón con y sin like, la animación a 15 fps con el móvil bajado, la vuelta del feed
+al pasar del último clip, y las claves y el formato de los IDs de los iconos. No prueban
+la interfaz ni que las imágenes carguen: eso se comprueba en Studio.
 
 El ciclo TDD es: escribir un caso que falle, ejecutar `lune run tests/unit`,
 implementar lo mínimo para pasarlo y refactorizar manteniendo los tests en verde.
@@ -506,9 +512,17 @@ Reglas para quien crea clips (DOO-11; límites provisionales hasta medir en un m
 - `update(ctx, S, t)` debe depender solo de `t`: los clips se guardan y se reinician al volver.
 - Para medir un clip nuevo: `PHONE_BENCH = true` en `Config` y leer las líneas `[ClipBench]`.
 
+Iconos del móvil: los IDs de las imágenes están en `src/client/UIIcons.luau` (navegación, corazón
+con y sin like y botón táctil). Cada icono es una imagen individual, cuadrada, con el glifo blanco sobre
+fondo transparente (el color se pone con `ImageColor3`); nada de hojas de sprites. Para añadir uno:
+clave en `UIIcons` y su caso en `tests/specs/UIIcons.spec.luau`. Las reglas puras del móvil (estado
+del like, 15 fps bajado, vuelta del feed) están en `src/client/PhoneRules.luau`.
+
 #### Benchmark de clips (`src/client/ClipBench.luau`)
 
-Herramienta de desarrollo, apagada por defecto. Para usarla:
+Herramienta de desarrollo, apagada por defecto. Antes de publicar el juego hay que sacar `ClipBench`
+del build: hoy viaja en el cliente aunque no se ejecute (`lune run tests/integration` falla si
+`PHONE_BENCH` se sube en `true`). Para usarla:
 
 1. Pon `PHONE_BENCH = true` en `src/shared/Config.luau` (no lo subas así).
 2. `rojo build default.project.json --output DoomDriving.rbxlx`, ábrelo en Studio y pulsa Play.

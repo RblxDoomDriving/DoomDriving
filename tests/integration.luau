@@ -132,6 +132,18 @@ for sceneName in clipsSource:gmatch('sceneName = "([%w_]+)"') do
 end
 check(clipCount > 0, "El feed del móvil no tiene clips")
 
+-- Iconos de la interfaz: cada UIIcons.CLAVE usada por el juego existe en el módulo.
+local icons =
+	assert(loadstring(resolve(place, "StarterPlayer.StarterPlayerScripts.Client.UIIcons").Source, "UIIcons"))()
+for instance, path in scripts do
+	for key in instance.Source:gmatch("UIIcons%.(%u[%w_]*)") do
+		check(type(icons[key]) == "string", `UIIcons.{key} no existe, usado por {path}`)
+	end
+end
+
+-- El benchmark de clips (ClipBench) es una herramienta local: no se sube encendido.
+check(config.PHONE_BENCH == false, "PHONE_BENCH solo se activa en local: no se sube en true")
+
 -- Ejecuta el módulo de checkpoints incluido en el build (incluidos sus self-checks).
 local rulesModule = resolve(place, "ServerScriptService.Server.CheckpointRules")
 local rules = assert(loadstring(rulesModule.Source, "CheckpointRules"))()

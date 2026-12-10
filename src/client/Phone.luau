@@ -3,12 +3,15 @@
 -- Los clips son escenas 3D animadas en bucle (ReplicatedStorage.Shared.TikTokFeed); solo suenan
 -- con el móvil subido. Subirlo emborrona la carretera. shortcut: los likes solo se cuentan en el
 -- cliente; en la Fase 2 afectarán a la carretera y entonces el servidor tendrá que validarlos.
+local ContentProvider = game:GetService("ContentProvider")
 local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local PhoneRules = require(script.Parent.PhoneRules)
+local UIIcons = require(script.Parent.UIIcons)
 local ClipPlayer = require(ReplicatedStorage.Shared.TikTokFeed.ClipPlayer)
 local Clips = require(ReplicatedStorage.Shared.TikTokFeed.Clips)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -41,6 +44,14 @@ local function round(parent: Instance, radius: number)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(radius, 0)
 	c.Parent = parent
+end
+
+-- Icono blanco sobre transparente (UIIcons): se tiñe con ImageColor3.
+local function icon(image: Instance, id: string)
+	local i = image :: ImageLabel | ImageButton
+	i.BackgroundTransparency = 1
+	i.Image = id
+	i.ScaleType = Enum.ScaleType.Fit
 end
 
 function Phone.start(playerGui: PlayerGui)
@@ -100,12 +111,21 @@ function Phone.start(playerGui: PlayerGui)
 	progressFill.Position = UDim2.fromScale(0, 0)
 	progressFill.Size = UDim2.fromScale(0, 1)
 	progressFill.Parent = progress
-	local nav = label(screen, "🏠    🔍    ➕    💬    👤", 0.93, 0.06)
+	local nav = Instance.new("Frame")
+	nav.Name = "Nav"
+	nav.BackgroundColor3 = Color3.new(0, 0, 0)
+	nav.BackgroundTransparency = 0.4
+	nav.BorderSizePixel = 0
 	nav.Position = UDim2.fromScale(0, 0.93)
 	nav.Size = UDim2.fromScale(1, 0.06)
-	nav.TextXAlignment = Enum.TextXAlignment.Center
-	nav.BackgroundTransparency = 0.4
-	nav.BackgroundColor3 = Color3.new(0, 0, 0)
+	nav.Parent = screen
+	for i, id in { UIIcons.NavHome, UIIcons.NavSearch, UIIcons.NavCreate, UIIcons.NavInbox, UIIcons.NavProfile } do
+		local item = Instance.new("ImageLabel")
+		item.Position = UDim2.fromScale((i - 1) * 0.2, 0.15)
+		item.Size = UDim2.fromScale(0.2, 0.7)
+		icon(item, id)
+		item.Parent = nav
+	end
 
 	local user = label(screen, "", 0.78, 0.05)
 	local caption = label(screen, "", 0.84, 0.05)
@@ -113,14 +133,18 @@ function Phone.start(playerGui: PlayerGui)
 	caption.Size = UDim2.fromScale(0.88, 0.08) -- hasta dos líneas
 	caption.TextWrapped = true
 	caption.TextYAlignment = Enum.TextYAlignment.Top
-	local heart = Instance.new("TextButton")
-	heart.BackgroundTransparency = 1
+	local heart = Instance.new("ImageButton")
+	heart.Name = "Heart"
+	heart.AutoButtonColor = false -- el color lo decide el estado del like
 	heart.Position = UDim2.fromScale(0.7, 0.55)
-	heart.Size = UDim2.fromScale(0.26, 0.12)
-	heart.Font = Enum.Font.GothamBold
-	heart.TextColor3 = Color3.new(1, 1, 1)
-	heart.TextScaled = true
+	heart.Size = UDim2.fromScale(0.26, 0.08)
+	icon(heart, UIIcons.Heart)
 	heart.Parent = screen
+	local likeCount = label(screen, "", 0.63, 0.04)
+	likeCount.Name = "LikeCount"
+	likeCount.Position = UDim2.fromScale(0.7, 0.63)
+	likeCount.Size = UDim2.fromScale(0.26, 0.04)
+	likeCount.TextXAlignment = Enum.TextXAlignment.Center
 
 	local hint = label(gui, `[{Config.PHONE_KEY.Name}] Mirar el móvil`, 0, 0.04)
 	hint.AnchorPoint = Vector2.new(0, 1)
@@ -142,9 +166,10 @@ function Phone.start(playerGui: PlayerGui)
 		local clip = Clips[current]
 		user.Text = `@{clip.user}`
 		caption.Text = clip.caption
-		local isLiked = liked[current] == true
-		heart.Text =
-			`{if isLiked then "❤️" else "🤍"}\n{ClipPlayer.format(clip.likes + (if isLiked then 1 else 0))}`
+		local like = PhoneRules.likeView(liked[current] == true, clip.likes)
+		heart.Image = like.image
+		heart.ImageColor3 = Color3.fromRGB(like.color[1], like.color[2], like.color[3])
+		likeCount.Text = ClipPlayer.format(like.count)
 		if not player or player.clip ~= clip then
 			if player then
 				player:setAudible(false)
@@ -162,7 +187,7 @@ function Phone.start(playerGui: PlayerGui)
 	end
 
 	local function scroll(direction: number)
-		current = (current - 1 + direction) % #Clips + 1
+		current = PhoneRules.wrap(current, direction, #Clips)
 		render()
 	end
 
@@ -190,7 +215,7 @@ function Phone.start(playerGui: PlayerGui)
 		end
 		return Enum.ContextActionResult.Sink
 	end, true, Config.PHONE_KEY, Enum.KeyCode.ButtonY)
-	ContextActionService:SetTitle("TogglePhone", "📱")
+	ContextActionService:SetImage("TogglePhone", UIIcons.Phone)
 
 	-- En primera persona el ratón está bloqueado: el like en PC va con tecla.
 	ContextActionService:BindAction("Like", function(_, state)
@@ -229,8 +254,8 @@ function Phone.start(playerGui: PlayerGui)
 	local nextStep = 0
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
-		if player and (raised or now >= nextStep) then
-			nextStep = now + 1 / 15
+		if player and PhoneRules.shouldStep(raised, now, nextStep) then
+			nextStep = PhoneRules.nextStep(now)
 			player:step(now)
 			progressFill.Size = UDim2.fromScale(player:progress(), 1)
 		end
@@ -238,6 +263,19 @@ function Phone.start(playerGui: PlayerGui)
 
 	render()
 	gui.Parent = playerGui
+
+	-- Precarga los iconos y avisa en Output si alguno no carga (se vería en blanco).
+	task.spawn(function()
+		local images = {}
+		for _, id in UIIcons do
+			table.insert(images, id)
+		end
+		ContentProvider:PreloadAsync(images, function(id, status)
+			if status ~= Enum.AssetFetchStatus.Success then
+				warn(`[Phone] no se pudo cargar el icono {id}`)
+			end
+		end)
+	end)
 	return setRaised -- lo usa ClipBench para medir con el móvil subido y bajado
 end
 
