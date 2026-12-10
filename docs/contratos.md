@@ -67,3 +67,46 @@ hacia **+Z**.
 | W/S para pasar reels | Pendiente: hoy W/S aceleran y frenan, y quedan libres cuando el avance sea automático | Móvil y contenido |
 
 Con mando, hoy Y sube el móvil y X da like. El mando no forma parte de este contrato.
+
+## Entorno de la carretera
+
+Revisado el 10 de diciembre de 2026 abriendo en Studio el lugar que genera
+`rojo build default.project.json`.
+
+**Qué hay**
+
+- `Workspace` solo contiene `Terrain` (vacío) y `Camera`. No hay Baseplate ni
+  `SpawnLocation`: el suelo, los muros y los obstáculos los crea `Track.build()` al
+  arrancar el servidor, salvo que ya exista una carpeta `Workspace.Track`.
+- `Lighting` está con los valores por defecto del motor: las 14:00, sin `Sky`, sin
+  `Atmosphere`, sin efectos y sin niebla útil (`FogEnd` = 100 000).
+- Física por defecto: gravedad 196,2, `StreamingEnabled` desactivado y
+  `FallenPartsDestroyHeight` = −500. El juego devuelve el coche al checkpoint antes,
+  en `Config.FALL_Y` = −50.
+- `default.project.json` no describe `Workspace` ni `Lighting`. Lo que no cree el código
+  sale con los valores por defecto, y lo que se añada a mano en Team Create no queda en
+  el repo.
+- La cuenta de Studio con la que se hizo la revisión no tiene ningún lugar de Team
+  Create compartido, así que no se ha podido revisar ningún mapa hecho a mano.
+
+**Qué implica para la carretera**
+
+- La carretera no puede apoyarse en un Baseplate. En el lugar construido no existe, y
+  el de la plantilla de Studio mide 2048 × 2048: se acaba en Z = 1024 y la pista
+  provisional ya llega a Z = 1200. Cada tramo tiene que traer su propio suelo y sus
+  bordes.
+- El jugador aparece en el origen. El primer tramo debe cubrir X = 0, Z = 0.
+- `ROAD_Y` = 0,2 deja la calzada 0,2 studs por encima de un Baseplate normal (Y = 0),
+  por si el mapa de Team Create lo incluye, para que no parpadeen las dos superficies.
+- Con la vista despejada hasta el horizonte se verá aparecer y desaparecer cada tramo.
+  Hace falta niebla o atmósfera, puesta por código o en `default.project.json` para que
+  quede en el repo.
+- Las posiciones pierden precisión al alejarse del origen: a 100 000 studs el paso
+  mínimo ya es de unos 0,008 studs, y a 120 studs/s se llega ahí en 14 minutos.
+  Carretera infinita tiene que recolocar el mundo cerca del origen antes de eso.
+
+**Pendiente de decidir**
+
+- Si va a existir un mapa de Team Create o todo el entorno se genera por código.
+- La ambientación (ciudad, autopista, desierto…) y quién fija la iluminación y la
+  niebla. Encaja en Arte, audio y sensación de juego.
