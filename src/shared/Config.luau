@@ -1,8 +1,6 @@
 --!strict
--- Constantes compartidas entre servidor y cliente.
-local LANE_COUNT = 3
-local LANE_WIDTH = 12 -- studs
-
+-- Constantes compartidas entre servidor y cliente, y valores de los contratos (docs/contratos.md).
+-- Las de un solo lado van en el Constants de src/client o de src/server, una sección por módulo.
 local Config = {
 	VERSION = "0.2.0",
 
@@ -19,12 +17,12 @@ local Config = {
 	STEER_SIGN = -1, -- shortcut: si gira al revés, cambiar a 1
 
 	-- Carriles y medidas (contrato: docs/contratos.md). La carretera está centrada en X = 0 y se avanza hacia +Z.
-	LANE_COUNT = LANE_COUNT,
-	LANE_WIDTH = LANE_WIDTH,
+	LANE_COUNT = 3,
+	LANE_WIDTH = 12, -- studs
 	-- Centro de cada carril en X. El 1 es el de la izquierda del conductor: mirando a +Z, la izquierda es +X.
 	LANE_X = table.freeze({ 12, 0, -12 }),
 	LANE_START = 2, -- se empieza en el carril central
-	ROAD_WIDTH = LANE_COUNT * LANE_WIDTH, -- solo carriles, sin arcén
+	ROAD_WIDTH = 36, -- LANE_COUNT * LANE_WIDTH (lo comprueba tests/integration): solo carriles, sin arcén
 	ROAD_Y = 0.2, -- altura de la superficie: 0.2 sobre el suelo (Y = 0) para que no parpadee (z-fighting)
 	CAR_WIDTH = 8, -- ancho máximo de cualquier coche, ruedas incluidas
 	LANE_MARGIN = 2, -- hueco mínimo entre el coche centrado y cada borde de su carril

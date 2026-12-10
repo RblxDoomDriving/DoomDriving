@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Constants = require(script.Parent.Constants)
 
 local Track = {}
 
@@ -77,7 +78,7 @@ function Track.build(): Folder
 	ramp.Parent = folder
 
 	-- Obstáculos en los carriles, misma pista siempre (semilla fija). Desde Z=900, dos por fila.
-	local rng = Random.new(42)
+	local rng = Random.new(Constants.Track.OBSTACLE_SEED)
 	for z = 80, 1150, 45 do
 		if z > 620 and z < 790 then
 			continue -- rampa y aterrizaje libres

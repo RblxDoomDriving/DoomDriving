@@ -72,6 +72,19 @@ local configLoader = assert(loadstring(configModule.Source, "Config"))
 getfenv(configLoader).Enum = roblox.Enum
 local config = configLoader()
 
+-- Constantes de un solo lado: un Constants por carpeta, con una sección por módulo.
+local function loadConstants(path: string)
+	local loader = assert(loadstring(resolve(place, path).Source, path))
+	local env = getfenv(loader)
+	env.UDim2 = roblox.UDim2
+	env.PhysicalProperties = roblox.PhysicalProperties
+	return loader()
+end
+local constants = {
+	["src/client/"] = loadConstants("StarterPlayer.StarterPlayerScripts.Client.Constants"),
+	["src/server/"] = loadConstants("ServerScriptService.Server.Constants"),
+}
+
 -- Carriles, medidas y controles (docs/contratos.md): Config es la única fuente.
 check(config.LANE_COUNT == 3 and config.LANE_WIDTH == 12, "El contrato fija 3 carriles de 12 studs")
 check(#config.LANE_X == config.LANE_COUNT, "LANE_X debe tener un centro por carril")
@@ -101,6 +114,12 @@ local trackSource = resolve(place, "ServerScriptService.Server.Track").Source
 check(trackSource:find("Config.ROAD_WIDTH", 1, true) ~= nil, "Track debe usar Config.ROAD_WIDTH")
 check(trackSource:find("Config.LANE_X", 1, true) ~= nil, "Track debe colocar los obstáculos con Config.LANE_X")
 
+for side, sections in constants do
+	for section in sections do
+		check(fs.isFile(`{side}{section}.luau`), `Constants.{section} no corresponde a ningún módulo de {side}`)
+	end
+end
+
 for instance, path in scripts do
 	-- Contratos estáticos de las rutas require actualmente usadas por el juego.
 	-- No es un parser general de Luau: cubre script.* y ReplicatedStorage.*.
@@ -117,6 +136,11 @@ for instance, path in scripts do
 	end
 	for key in instance.Source:gmatch("Config%.([%w_]+)") do
 		check(config[key] ~= nil, `Config.{key} no existe, usado por {path}`)
+	end
+	local own = constants[path:match("^src/%w+/") or ""]
+	for section, key in instance.Source:gmatch("Constants%.(%w+)%.([%w_]+)") do
+		check(own ~= nil, `{path} usa Constants pero su carpeta no tiene uno`)
+		check(own[section] ~= nil and own[section][key] ~= nil, `Constants.{section}.{key} no existe, usado por {path}`)
 	end
 end
 

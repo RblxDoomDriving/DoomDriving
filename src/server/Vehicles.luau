@@ -4,17 +4,18 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Constants = require(script.Parent.Constants)
 
 local Vehicles = {}
 
 local R = Config.WHEEL_RADIUS
-local WHEEL_GRIP = PhysicalProperties.new(0.7, 2, 0, 100, 1)
+local WHEEL_GRIP = Constants.Vehicles.WHEEL_GRIP
 local UPRIGHT = CFrame.Angles(0, 0, math.rad(90)) -- gira el eje de la attachment de X a Y (eje de dirección)
 
 -- El coche mide Config.CAR_WIDTH de canto a canto de rueda para caber en un carril (docs/contratos.md).
-local WHEEL_WIDTH = 1
+local WHEEL_WIDTH = Constants.Vehicles.WHEEL_WIDTH
 local WHEEL_X = (Config.CAR_WIDTH - WHEEL_WIDTH) / 2
-local CHASSIS_WIDTH = Config.CAR_WIDTH - 2 * WHEEL_WIDTH - 0.5 -- 0.25 de holgura con cada rueda
+local CHASSIS_WIDTH = Config.CAR_WIDTH - 2 * (WHEEL_WIDTH + Constants.Vehicles.WHEEL_GAP)
 
 -- Posición local de cada rueda. El frente del coche es -Z local (LookVector).
 local WHEELS = {
@@ -93,8 +94,8 @@ function Vehicles.spawn(player: Player, ground: CFrame): Model
 			knuckle.CanCollide = false
 			local steer = hinge(model, `Steer{w.name}`, attach(chassis, at * UPRIGHT), attach(knuckle, UPRIGHT))
 			steer.ActuatorType = Enum.ActuatorType.Servo
-			steer.ServoMaxTorque = 50000
-			steer.AngularSpeed = 8
+			steer.ServoMaxTorque = Constants.Vehicles.STEER_TORQUE
+			steer.AngularSpeed = Constants.Vehicles.STEER_SPEED
 			hinge(model, `Axle{w.name}`, attach(knuckle, CFrame.identity), wheelAtt)
 		else
 			local motor = hinge(model, `Motor{w.name}`, attach(chassis, at), wheelAtt)

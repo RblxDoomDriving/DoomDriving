@@ -90,7 +90,8 @@ Los scripts usan saltos de línea LF, definidos también en `.gitattributes`.
 - Que cada archivo Luau/Lua de las carpetas sincronizadas esté incluido, sin cambios
   de contenido, duplicados ni scripts inesperados.
 - Que las rutas `require(script.*)` y `require(ReplicatedStorage.*)` actuales
-  resuelvan a módulos existentes, y que los campos usados de `Config` existan.
+  resuelvan a módulos existentes, y que los campos usados de `Config` y de los
+  `Constants` de cliente y servidor existan.
 - Que los mensajes `Checkpoint`, `Finish` y `Respawn` coincidan entre servidor y cliente.
 - El módulo real de checkpoints del build: orden, duplicados, tiempos mínimos,
   meta y continuación tras respawn mediante una secuencia de prueba.
@@ -458,8 +459,10 @@ una parte cliente y otra servidor.
 ```text
 src/
 ├── client/
+│   ├── Constants.luau
 │   └── init.client.luau
 ├── server/
+│   ├── Constants.luau
 │   └── init.server.luau
 └── shared/
     ├── Assets/
@@ -489,6 +492,15 @@ Los archivos Markdown documentan el repositorio y no se convierten en instancias
 Los acuerdos que comparten varias épicas (carriles, medidas, controles y entorno de la
 carretera) están en [`docs/contratos.md`](docs/contratos.md). Los valores viven en
 `src/shared/Config.luau`.
+
+### Constantes
+
+Las constantes con nombre no se declaran sueltas en cada módulo; las medidas de maquetación de un solo uso sí se quedan donde se usan. Lo que comparten cliente y servidor,
+o forma parte de un contrato, va en `src/shared/Config.luau`. Lo que solo usa un lado va en
+`src/client/Constants.luau` o `src/server/Constants.luau`, en una sección con el nombre del
+módulo que lo usa (`Constants.Phone`, `Constants.Vehicles`). `tests/integration.luau`
+comprueba que cada `Constants.Sección.CLAVE` usada exista y que cada sección corresponda a
+un archivo.
 
 ### Feed del móvil (`src/shared/TikTokFeed`)
 

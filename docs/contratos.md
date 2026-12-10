@@ -5,6 +5,9 @@ tráfico, y Móvil y contenido. Los valores viven en `src/shared/Config.luau`: a
 explica qué significan. Si cambias uno, cámbialo en `Config` y en este documento a la vez;
 `tests/integration.luau` comprueba que las medidas sigan siendo coherentes.
 
+Las constantes que solo usa un lado y no son contrato (posición del móvil en pantalla, piezas
+del coche provisional) están en `src/client/Constants.luau` y `src/server/Constants.luau`.
+
 ## Carriles y medidas
 
 La carretera está centrada en X = 0, su superficie está en Y = 0,2 y el coche avanza
