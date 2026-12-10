@@ -82,8 +82,9 @@ function Track.build(): Folder
 		if z > 620 and z < 790 then
 			continue -- rampa y aterrizaje libres
 		end
-		local lane = rng:NextInteger(1, Config.LANE_COUNT)
-		local lanes = if z > 900 then { lane, lane % Config.LANE_COUNT + 1 } else { lane }
+		-- Misma tirada que antes de numerar los carriles (-1, 0 o 1 desde el central): la pista no cambia.
+		local lane = Config.LANE_START - rng:NextInteger(-1, 1)
+		local lanes = if z > 900 then { lane, (lane - 2) % Config.LANE_COUNT + 1 } else { lane }
 		for _, l in lanes do
 			local at = CFrame.new(Config.LANE_X[l], 3, z)
 			block(folder, "Obstacle", Vector3.new(8, 6, 4), at, Color3.fromRGB(255, 120, 0))
