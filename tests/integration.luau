@@ -119,6 +119,19 @@ for kind in handled do
 	check(sent[kind] == true, `El cliente espera un mensaje que el servidor no emite: {kind}`)
 end
 
+-- Feed del móvil: cada clip necesita decorado (SceneBuilder) y animación (SceneScripts).
+local feedPath = "ReplicatedStorage.Shared.TikTokFeed."
+local clipsSource = resolve(place, feedPath .. "Clips").Source
+local builderSource = resolve(place, feedPath .. "SceneBuilder").Source
+local sceneScriptsSource = resolve(place, feedPath .. "SceneScripts").Source
+local clipCount = 0
+for sceneName in clipsSource:gmatch('sceneName = "([%w_]+)"') do
+	clipCount += 1
+	check(builderSource:find(`function builders.{sceneName}()`, 1, true) ~= nil, `Clip sin decorado: {sceneName}`)
+	check(sceneScriptsSource:find(`S.{sceneName} = \{`, 1, true) ~= nil, `Clip sin animación: {sceneName}`)
+end
+check(clipCount > 0, "El feed del móvil no tiene clips")
+
 -- Ejecuta el módulo de checkpoints incluido en el build (incluidos sus self-checks).
 local rulesModule = resolve(place, "ServerScriptService.Server.CheckpointRules")
 local rules = assert(loadstring(rulesModule.Source, "CheckpointRules"))()

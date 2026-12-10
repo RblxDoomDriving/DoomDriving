@@ -484,6 +484,19 @@ Los módulos actuales conservan sus nombres y ubicaciones. Los scripts de inicio
 Rojo ya sincroniza todo `src/shared`; no se necesita añadir un montaje por recurso.
 Los archivos Markdown documentan el repositorio y no se convierten en instancias de Roblox.
 
+### Feed del móvil (`src/shared/TikTokFeed`)
+
+Los vídeos del móvil (`src/client/Phone.luau`) son escenas 3D animadas en bucle dentro de un
+`ViewportFrame`, construidas en el cliente al mostrarse (sin archivos `.rbxm`):
+
+- `Clips`: lista de clips (textos, contadores y IDs de sonido de la Creator Store).
+- `SceneBuilder`: decorado de cada clip; `SceneScripts`: su animación y sonidos sincronizados.
+- `CatFactory`, `BlockyFactory`, `Props`: personajes y decorados hechos con Parts.
+- `ClipPlayer`: ciclo de vida de un clip (escena, bucle, música y efectos).
+
+Para añadir un clip: decorado en `SceneBuilder`, animación en `SceneScripts` y entrada en `Clips`.
+Música y efectos solo suenan con el móvil subido.
+
 ## Reglas
 
 - **Código en el repo, mapas y builds en Team Create.** No editar scripts directamente en Studio.
