@@ -12,15 +12,14 @@ local UserInputService = game:GetService("UserInputService")
 local ClipPlayer = require(ReplicatedStorage.Shared.TikTokFeed.ClipPlayer)
 local Clips = require(ReplicatedStorage.Shared.TikTokFeed.Clips)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Constants = require(script.Parent.Constants)
 
 local Phone = {}
 
--- Bajado: medio móvil abajo a la izquierda, inclinado como en la mano. Subido: entero y recto.
-local LOWERED = UDim2.fromScale(0.03, 1.3)
-local RAISED = UDim2.fromScale(0.04, 0.96)
-local LOWERED_TILT = -8
-local TWEEN = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local SWIPE_MIN = 40 -- píxeles
+local LOWERED = Constants.Phone.LOWERED
+local RAISED = Constants.Phone.RAISED
+local LOWERED_TILT = Constants.Phone.LOWERED_TILT
+local TWEEN = TweenInfo.new(Constants.Phone.TWEEN_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 local function label(parent: Instance, text: string, y: number, height: number): TextLabel
 	local l = Instance.new("TextLabel")
@@ -211,7 +210,7 @@ function Phone.start(playerGui: PlayerGui)
 		end
 		local dy = input.Position.Y - swipeStartY
 		swipeStartY = nil
-		if raised and math.abs(dy) > SWIPE_MIN then
+		if raised and math.abs(dy) > Config.SWIPE_MIN then
 			scroll(if dy < 0 then 1 else -1) -- deslizar hacia arriba = siguiente
 		end
 	end)
