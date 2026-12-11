@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CheckpointRules = require(script.Parent.CheckpointRules)
+local Constants = require(script.Parent.Constants)
 local Vehicles = require(script.Parent.Vehicles)
 
 type State = {
@@ -109,7 +110,7 @@ function Race.start(track: Folder)
 				raceEvent:FireClient(player, "Finish", now - state.startTime)
 				state.expected = 1
 				state.respawnAt = spawnPart
-				task.delay(3, respawn, player)
+				task.delay(Constants.Race.FINISH_RESPAWN_DELAY, respawn, player)
 			else
 				raceEvent:FireClient(player, "Checkpoint", i, #checkpoints)
 			end
@@ -119,7 +120,7 @@ function Race.start(track: Folder)
 	-- Caídas, vuelcos y velocidades imposibles: de vuelta al último checkpoint.
 	task.spawn(function()
 		local maxSpeed = Config.MAX_SPEED * Config.SPEED_TOLERANCE
-		local interval = 0.5
+		local interval = Constants.Race.CHECK_INTERVAL
 		while true do
 			task.wait(interval)
 			for player, state in states do
@@ -127,7 +128,9 @@ function Race.start(track: Folder)
 				if root then
 					local v = root.AssemblyLinearVelocity
 					local flatSpeed = Vector3.new(v.X, 0, v.Z).Magnitude -- ignora la caída libre
-					state.flippedFor = if root.CFrame.UpVector.Y < 0.3 then state.flippedFor + interval else 0
+					state.flippedFor = if root.CFrame.UpVector.Y < Constants.Race.UPRIGHT_MIN_Y
+						then state.flippedFor + interval
+						else 0
 					if
 						root.Position.Y < Config.FALL_Y
 						or flatSpeed > maxSpeed
@@ -144,7 +147,7 @@ function Race.start(track: Folder)
 		states[player] = { car = nil, expected = 1, lastTime = 0, startTime = 0, respawnAt = spawnPart, flippedFor = 0 }
 		player.CharacterAdded:Connect(function(character)
 			character:WaitForChild("Humanoid")
-			task.wait(0.5) -- deja que el personaje termine de cargar
+			task.wait(Constants.Race.SPAWN_DELAY) -- deja que el personaje termine de cargar
 			respawn(player)
 		end)
 	end
