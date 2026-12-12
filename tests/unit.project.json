@@ -16,6 +16,9 @@
         },
         "CheckpointRules": {
           "$path": "../src/server/CheckpointRules.luau"
+        },
+        "ReviewRules": {
+          "$path": "../tools/reviewer/Rules.luau"
         }
       },
       "Specs": {
