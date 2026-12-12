@@ -44,6 +44,7 @@ local Config = {
 	PHONE_KEY = Enum.KeyCode.F,
 	LIKE_KEY = Enum.KeyCode.E,
 	PHONE_BLUR = 24,
+	PHONE_BENCH = false, -- solo desarrollo: true imprime el benchmark de clips (src/client/ClipBench) al entrar
 }
 
 return table.freeze(Config)
