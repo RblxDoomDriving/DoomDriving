@@ -4,15 +4,22 @@ const path = require("node:path");
 const { test } = require("node:test");
 
 function workflow() {
-  return fs.readFileSync(path.join(__dirname, "../workflows/pr-agent.yml"), "utf8");
+  return fs.readFileSync(path.join(__dirname, "../workflows/pr-agent.yml"), "utf8")
+    .replace(/\r\n/g, "\n");
 }
 
-function validateApproval() {
-  const source = workflow().split("          script: |\n")[1]
+function scriptFor(name) {
+  const step = workflow().split(`      - name: ${name}\n`)[1];
+  assert.ok(step, `Missing step: ${name}`);
+  const source = step.split("          script: |\n")[1]
     .split("\n      - name:")[0]
     .split("\n").map((line) => line.replace(/^ {12}/, "")).join("\n");
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  return new AsyncFunction("github", "context", "core", "require", source);
+  return new AsyncFunction("github", "context", "core", "require", "process", source);
+}
+
+function validateApproval() {
+  return scriptFor("Validar aprobación humana vigente y PR interno");
 }
 
 function harness() {
@@ -24,7 +31,7 @@ function harness() {
   const pr = {
     number: 1, state: "open", draft: false, user: { id: 1 },
     head: { sha, repo: { full_name: "owner/repo" } },
-    base: { repo: { full_name: "owner/repo" } },
+    base: { sha: "b".repeat(40), repo: { full_name: "owner/repo" } },
   };
   const context = {
     repo: { owner: "owner", repo: "repo" },
@@ -47,13 +54,18 @@ function harness() {
     },
     async paginate() { return state.reviews; },
   };
-  return { context, github, state, pr, review };
+  const outputs = {};
+  const core = { setOutput(name, value) { outputs[name] = value; } };
+  return { context, github, state, pr, review, core, outputs };
 }
 
 test("PR-Agent is isolated, immutable and configured only for Claude review", () => {
   const source = workflow();
   assert.match(source, /pull_request_review:\s+types: \[submitted\]/);
-  assert.doesNotMatch(source, /pull_request_target:|actions\/checkout|workflow_dispatch:|issue_comment:/);
+  assert.doesNotMatch(source, /pull_request_target:|workflow_dispatch:|issue_comment:/);
+  const reviewJob = source.split("\n  review:\n")[1].split("\n  audit:\n")[0];
+  assert.doesNotMatch(reviewJob, /actions\/checkout/);
+  assert.match(reviewJob, /needs: prepare/);
   assert.match(source, /github\.event\.review\.state == 'approved'/);
   assert.match(source, /github\.event\.review\.commit_id == github\.event\.pull_request\.head\.sha/);
   assert.match(source, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
@@ -68,11 +80,15 @@ test("PR-Agent is isolated, immutable and configured only for Claude review", ()
   assert.match(source, /GITHUB_ACTION_CONFIG\.REVIEW_STATES: '\["approved"\]'/);
   assert.match(source, /GITHUB_ACTION_CONFIG\.REVIEW_COMMANDS: '\["\/review"\]'/);
   assert.match(source, /CONFIG\.RESPONSE_LANGUAGE: es-ES/);
+  assert.match(source, /PR_REVIEWER\.PER_COMMIT_REVIEW: "false"/);
+  assert.match(source, /CONFIG\.SKIP_UNCHANGED_DIFF: "false"/);
 });
 
 test("accepts a current internal approval by a writer", async () => {
   const h = harness();
-  await validateApproval()(h.github, h.context, {}, require);
+  await validateApproval()(h.github, h.context, h.core, require);
+  assert.equal(h.outputs["head-sha"], h.pr.head.sha);
+  assert.equal(h.outputs["base-sha"], h.pr.base.sha);
 });
 
 const rejectedCases = {
@@ -99,7 +115,7 @@ for (const [name, change] of Object.entries(rejectedCases)) {
   test(`rejects ${name}`, async () => {
     const h = harness();
     change(h);
-    await assert.rejects(() => validateApproval()(h.github, h.context, {}, require));
+    await assert.rejects(() => validateApproval()(h.github, h.context, h.core, require));
   });
 }
 
@@ -109,5 +125,117 @@ test("later comments and other reviewers do not invalidate the triggering approv
     { ...h.review, id: 8, state: "COMMENTED" },
     { ...h.review, id: 9, user: { id: 3 }, state: "CHANGES_REQUESTED" },
   );
-  await validateApproval()(h.github, h.context, {}, require);
+  await validateApproval()(h.github, h.context, h.core, require);
 });
+
+test("full checkout and critical scanner run without provider secrets or PR scripts", () => {
+  const source = workflow();
+  const prepare = source.split("\n  prepare:\n")[1].split("\n  review:\n")[0];
+  assert.match(prepare, /actions\/checkout@[a-f0-9]{40} # v7/);
+  assert.match(prepare, /fetch-depth: 0/);
+  assert.match(prepare, /persist-credentials: false/);
+  assert.doesNotMatch(prepare, /secrets\.ANTHROPIC|pull-requests: write|continue-on-error|npm |lune /);
+  assert.match(prepare, /git merge-base "\$BASE_SHA" "\$APPROVED_SHA"/);
+  assert.match(prepare, /--no-ext-diff --no-textconv/);
+  assert.match(prepare, /sha256sum --check --status/);
+  assert.match(prepare, /--ignore-gitleaks-allow/);
+  assert.match(prepare, /useDefault = true/);
+  assert.match(prepare, /--gitleaks-ignore-path/);
+  assert.match(prepare, /--redact=100/);
+  assert.match(prepare, /--log-level error/);
+  assert.match(prepare, /-s history\.log \|\| -s messages\.log/);
+  assert.match(prepare, /--exit-code 42/);
+  assert.match(prepare, /--diff-merges=first-parent/);
+  assert.match(prepare, /"\$SCANNER" git/);
+  assert.match(prepare, /"\$SCANNER" stdin/);
+  assert.match(prepare, /CRÍTICO/);
+  assert.match(prepare, /exit 1/);
+  assert.doesNotMatch(prepare, /upload-artifact/);
+});
+
+for (const [name, change] of Object.entries({
+  "new unscanned head": (h) => { h.pr.head.sha = "c".repeat(40); },
+  "changed base": (h) => { h.pr.base.sha = "c".repeat(40); },
+  "withdrawn approval after scan": (h) => { h.review.state = "DISMISSED"; },
+  "lost write permission": (h) => { h.state.permission = "read"; },
+  "PR closed during scan": (h) => { h.pr.state = "closed"; },
+})) {
+  test(`revalidation blocks Claude for ${name}`, async () => {
+    const h = harness();
+    const env = { SCANNED_SHA: h.pr.head.sha, SCANNED_BASE: h.pr.base.sha };
+    change(h);
+    await assert.rejects(() => scriptFor("Revalidar aprobación después del escaneo")(
+      h.github, h.context, h.core, require, { env },
+    ));
+  });
+}
+
+test("revalidation accepts the scanned SHA and base with a current approval", async () => {
+  const h = harness();
+  await scriptFor("Revalidar aprobación después del escaneo")(
+    h.github, h.context, h.core, require,
+    { env: { SCANNED_SHA: h.pr.head.sha, SCANNED_BASE: h.pr.base.sha } },
+  );
+});
+
+test("Luau prompt reviews real project contracts and never claims runtime validation", () => {
+  const source = workflow();
+  for (const text of [
+    "--!strict", "RemoteEvents", "NaN", "Disconnect", "ViewportFrame",
+    "docs/contratos.md", "Config.LANE_X", "tests/specs/", "CRÍTICO",
+    "merge base", "incremental", "TestEZ", "StyLua", "Selene",
+  ]) assert.ok(source.includes(text), `Missing review criterion: ${text}`);
+});
+
+test("audit uploads only an explicit execution summary and failure stays red", () => {
+  const source = workflow();
+  assert.match(source, /name: Upload review execution log/);
+  assert.match(source, /name: Report an unfinished review on the PR/);
+  assert.match(source, /retention-days: 7/);
+  assert.match(source, /if-no-files-found: warn/);
+  assert.doesNotMatch(source, /continue-on-error: true/);
+  assert.doesNotMatch(source, /claude-execution-output\.json/);
+  assert.match(source, /pr-agent-execution-output\.json/);
+});
+
+for (const model of ["anthropic/claude-test", "not-a-model"]) {
+  test(`execution summary sanitizes metadata (${model})`, async () => {
+    let written;
+    const requireMock = (name) => {
+      assert.equal(name, "node:fs/promises");
+      return { async writeFile(file, value) {
+        assert.ok(file.endsWith("/pr-agent-execution-output.json"));
+        written = JSON.parse(value);
+      } };
+    };
+    const env = {
+      RUNNER_TEMP: "/tmp", PREPARE_RESULT: "success", REVIEW_RESULT: "failure",
+      SCAN_STATUS: "clean", APPROVED_SHA: "a".repeat(40), BASE_SHA: "b".repeat(40),
+      MERGE_BASE: "c".repeat(40), MODEL: model, PR_NUMBER: "18",
+      GITHUB_SERVER_URL: "https://github.com", GITHUB_REPOSITORY: "owner/repo",
+      GITHUB_RUN_ID: "123", GITHUB_RUN_ATTEMPT: "1",
+    };
+    await scriptFor("Crear resumen seguro de ejecución")({}, {}, {}, requireMock, { env });
+    assert.equal(written.review_result, "failure");
+    assert.equal(written.secret_scan, "clean");
+    assert.equal(written.model, model.startsWith("anthropic/") ? model : null);
+    assert.equal(written.token_counts, null);
+    assert.equal(written.turn_by_turn_trace_available, false);
+    assert.ok(!JSON.stringify(written).includes("Secret"));
+  });
+}
+
+for (const scanStatus of ["findings", "error", "clean"]) {
+  test(`unfinished review comment is safe (${scanStatus})`, async () => {
+    const h = harness();
+    h.context.serverUrl = "https://github.com";
+    h.context.runId = 123;
+    let body;
+    h.github.rest.issues = { async createComment(params) { body = params.body; } };
+    const env = { SCAN_STATUS: scanStatus, PREPARE_RESULT: "failure", REVIEW_RESULT: "skipped" };
+    await scriptFor("Report an unfinished review on the PR")(h.github, h.context, {}, require, { env });
+    if (scanStatus !== "clean") assert.match(body, /CRÍTICO/);
+    assert.match(body, /no se completó/i);
+    assert.doesNotMatch(body, /sk-ant-|ghp_|APPROVED/);
+  });
+}
