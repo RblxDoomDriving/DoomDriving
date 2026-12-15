@@ -14,6 +14,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  workflow-tests:
+    name: Probar políticas de GitHub Actions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Probar políticas y workflows
+        run: node --test .github/scripts/*.test.cjs
+
   graphify-hooks:
     name: Verificar hooks de Graphify
     runs-on: ubuntu-latest
