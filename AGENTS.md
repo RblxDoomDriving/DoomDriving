@@ -33,3 +33,16 @@ refactor, sin excepciones y sin depender de hooks. Procedimiento completo en
 Si algo no es probable con TestEZ (servicios reales, física, red), dilo de forma
 explícita y deja una nota de prueba manual en Studio en lugar de omitir el paso.
 Corregir un bug también empieza por una prueba que lo reproduzca.
+
+## Ramas
+
+El nombre de la rama es **únicamente el ID del ticket**, tal cual (por ejemplo
+`DOO-14`), sin prefijo, sin descripción y sin sufijos.
+
+- Usa el ID que te dé el usuario o el que figure en el ticket. No lo deduzcas ni
+  lo inventes a partir de la tarea, de otras ramas o de commits previos.
+- Si no tienes un ID de ticket, **pregunta y espera**; no crees la rama con otro
+  nombre ni con uno provisional.
+- Crea la rama desde `main` actualizado: `git switch -c DOO-14 main`.
+- Los commits empiezan por el mismo ID: `DOO-14: descripción corta`.
+- No renombres ni reutilices ramas de otros tickets.
