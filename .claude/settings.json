@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Edit(/tests/**)",
+      "Bash(lune run tests/unit)",
+      "Bash(lune run tests/modules)",
+      "Bash(lune run tests/integration)"
+    ],
+    "ask": ["Edit(/src/**)"]
+  }
+}
