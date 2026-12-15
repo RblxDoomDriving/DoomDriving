@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +29,30 @@ jobs:
 
       - name: Probar hooks
         run: node --test .graphify/tools/test_agent_hooks.mjs
+
+  tdd:
+    name: Verificar TDD (spec con cada cambio en src/)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Descargar repositorio con historial
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Probar el check
+        run: node --test .github/scripts/tdd-check.test.cjs
+
+      - name: Exigir un spec cuando cambia src/
+        env:
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node .github/scripts/tdd-check.cjs "${{ github.event.pull_request.base.ref }}"
 
   validate:
     name: Validar y construir
