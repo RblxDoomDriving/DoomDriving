@@ -11,6 +11,9 @@
         "PhoneRules": {
           "$path": "../src/client/PhoneRules.luau"
         },
+        "ObstaclePatterns": {
+          "$path": "../src/server/ObstaclePatterns.luau"
+        },
         "UIIcons": {
           "$path": "../src/client/UIIcons.luau"
         },

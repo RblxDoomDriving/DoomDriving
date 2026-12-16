@@ -166,6 +166,11 @@ el corazón con y sin like, la animación a 15 fps con el móvil bajado, la vuel
 al pasar del último clip, y las claves y el formato de los IDs de los iconos. No prueban
 la interfaz ni que las imágenes carguen: eso se comprueba en Studio.
 
+La suite `ObstaclePatterns` genera 20 000 filas de obstáculos con distintas velocidades y
+dificultades y comprueba que siempre se puede pasar: ninguna fila bloquea los 3 carriles y
+da tiempo a cambiar de carril. El tiempo de cambio y el de reacción son de mentira hasta
+que se midan en Studio. El generador todavía no está conectado a la partida.
+
 El ciclo TDD es: escribir un caso que falle, ejecutar `lune run tests/unit`,
 implementar lo mínimo para pasarlo y refactorizar manteniendo los tests en verde.
 Los detalles para añadir suites están en [`tests/README.md`](tests/README.md).
