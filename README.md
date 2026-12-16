@@ -65,7 +65,7 @@ También se puede ejecutar manualmente desde la pestaña **Actions** de GitHub.
 - Instala las versiones de Rojo, Selene, StyLua y Lune definidas en `rokit.toml`.
 - Comprueba el formato con StyLua y analiza el código con Selene.
 - Construye un lugar con Rojo y ejecuta las pruebas de integración sobre ese lugar.
-- Valida las interfaces mínimas de los siete módulos vacíos incluidos en el build.
+- Valida las interfaces mínimas de los seis módulos vacíos incluidos en el build.
 - Solo si las comprobaciones pasan, guarda el artefacto descargable durante 7 días.
 
 Para ejecutar las mismas comprobaciones localmente, después de `rokit install`:
@@ -129,7 +129,6 @@ Estas interfaces son contratos de código, no pantallas ni elementos gráficos.
 |---|---|---|
 | Conducción | `src/client/Driving.luau` | `Drive` sigue activo |
 | Carretera | `src/server/Road.luau` | `Track` sigue activo |
-| Obstáculos | `src/server/Obstacles.luau` | Permanecen en `Track` |
 | Partida | `src/server/Match.luau` | `Race` sigue activo |
 | HUD | `src/client/HUD.luau` | Permanece en `init.client.luau` |
 | Móvil | `src/client/Mobile.luau` | `Phone` sigue activo; es el teléfono del juego |
@@ -139,10 +138,33 @@ No se cargan desde los puntos de entrada todavía: no reemplazan los sistemas
 actuales ni crean conexiones, UI, instancias o guardados. La migración de lógica
 se realizará por separado. Los vehículos siguen gestionados por `Vehicles`.
 
-`tests/modules.luau` carga los siete esqueletos desde el lugar construido, en un
+`tests/modules.luau` carga los seis esqueletos desde el lugar construido, en un
 entorno sin dependencias, comprueba los métodos públicos y ejecuta su ciclo de
 vida repetidamente. Estas pruebas validan la API en ejecución, no sustituyen un
 análisis estático de tipos ni pruebas de jugabilidad.
+
+### Obstáculos
+
+`src/server/Obstacles.luau` crea coches y camiones provisionales en un carril y los
+recicla al quedar atrás. La lógica está en `src/server/ObstaclePool.luau`. Todavía no se
+carga desde `init.server.luau`: los bloques naranjas de la pista siguen en `Track`.
+
+| Función | Qué hace |
+|---|---|
+| `init()` | Crea `Workspace.World.Obstacles` |
+| `spawn(kind, lane, z)` | Coloca un `"Car"` o `"Truck"` en el carril 1, 2 o 3 |
+| `update(playerZ)` | Recicla los que quedaron atrás de esa distancia |
+| `destroy()` | Lo quita todo |
+
+Cada obstáculo es una `Part` con la etiqueta `Obstacle` y los atributos `Kind` y `Lane`.
+Para verlos en Studio, pega esto en la barra de comandos:
+
+```lua
+local O = require(game.ServerScriptService.Server.Obstacles) O.init() for i = 1, 9 do O.spawn(if i % 2 == 0 then "Truck" else "Car", i % 3 + 1, i * 45) end
+```
+
+Después, `O.update(300)` simula que el jugador va por Z = 300 (en la misma línea, porque
+`O` no se conserva entre comandos).
 
 ## TDD con TestEZ
 
@@ -160,6 +182,9 @@ lune run tests/runner-checks
 La primera suite prueba `CheckpointRules`: orden, duplicados, límites temporales y
 continuación con un reloj reiniciado por el llamador. No prueba el respawn real de
 `Race` ni simula física, `Touched`, replicación o servicios de Roblox.
+
+La suite `ObstaclePool` cubre los obstáculos: etiqueta y atributos, tamaño, que ninguna
+pieza se salga de su carril, y el reciclado con una distancia simulada. No prueba choques.
 
 Las suites `PhoneRules` y `UIIcons` cubren el móvil: qué icono, color y contador enseña
 el corazón con y sin like, la animación a 15 fps con el móvil bajado, la vuelta del feed

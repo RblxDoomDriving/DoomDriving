@@ -67,7 +67,7 @@ deserializado en memoria.
 ## Qué se ejecuta en CI
 
 - `ci.yml`: formato, Selene, build de producción, integración y contratos de los
-  siete módulos vacíos en push/PR.
+  seis módulos vacíos en push/PR.
 - `testez-approved.yml`: comprobación del runner y suite TestEZ tras aprobación.
 - El runner manual sigue disponible en local para el ciclo TDD antes de pedir
   revisión; la restricción de aprobación afecta a la ejecución automática en Actions.
@@ -79,7 +79,7 @@ para bloquear el merge e invalidar aprobaciones tras cambios.
 Las pruebas y TestEZ solo se montan en el proyecto de tests. No se añaden a
 `default.project.json` ni al lugar publicado.
 
-`tests/modules.luau` no usa TestEZ: comprueba los siete esqueletos en el build de
+`tests/modules.luau` no usa TestEZ: comprueba los seis esqueletos en el build de
 producción, su tabla pública con `init`, `start` y `destroy`, y llamadas repetidas
 a esas funciones vacías. No ejecuta las implementaciones actuales de `Drive`,
 `Phone`, `Track` o `Race`, ni valida física, UI o persistencia.

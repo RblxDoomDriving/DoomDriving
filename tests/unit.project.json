@@ -16,6 +16,9 @@
         },
         "CheckpointRules": {
           "$path": "../src/server/CheckpointRules.luau"
+        },
+        "ObstaclePool": {
+          "$path": "../src/server/ObstaclePool.luau"
         }
       },
       "Specs": {

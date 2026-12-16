@@ -1,5 +1,11 @@
 -- Adaptador limitado para cargar ModuleScripts deserializados en Lune.
 -- No simula física, red ni servicios del motor; no es un sandbox de seguridad.
+-- selene: allow(incorrect_standard_library_use)
+local roblox = require("@lune/roblox")
+
+-- Tipos de datos e instancias sueltas que Lune sabe crear; siguen sin existir game ni workspace.
+local DATA_GLOBALS = { "Instance", "Vector3", "CFrame", "Color3", "Enum" }
+
 local ModuleLoader = {}
 
 function ModuleLoader.new(framework)
@@ -35,6 +41,10 @@ function ModuleLoader.new(framework)
 			environment.game = reportingGame
 			environment.tick = os.clock
 			environment._G = frameworkGlobals
+		else
+			for _, name in DATA_GLOBALS do
+				environment[name] = roblox[name]
+			end
 		end
 		setfenv(chunk, environment)
 		local result = chunk()
