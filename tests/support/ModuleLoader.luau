@@ -4,7 +4,7 @@
 local roblox = require("@lune/roblox")
 
 -- Tipos de datos e instancias sueltas que Lune sabe crear; siguen sin existir game ni workspace.
-local DATA_GLOBALS = { "Instance", "Vector3", "CFrame", "Color3", "Enum" }
+local DATA_GLOBALS = { "Instance", "Vector3", "CFrame", "Color3" }
 
 local ModuleLoader = {}
 
@@ -36,6 +36,7 @@ function ModuleLoader.new(framework)
 		local environment = setmetatable({}, { __index = getfenv(chunk) })
 		environment.script = module
 		environment.require = loadModule
+		environment.Enum = roblox.Enum
 		-- Solo TestEZ recibe su reloj y el adaptador de mensajes TestService.
 		if module == framework or module:IsDescendantOf(framework) then
 			environment.game = reportingGame

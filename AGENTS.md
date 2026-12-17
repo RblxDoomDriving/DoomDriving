@@ -46,3 +46,16 @@ El nombre de la rama es **únicamente el ID del ticket**, tal cual (por ejemplo
 - Crea la rama desde `main` actualizado: `git switch -c DOO-14 main`.
 - Los commits empiezan por el mismo ID: `DOO-14: descripción corta`.
 - No renombres ni reutilices ramas de otros tickets.
+
+## Pull requests creados por IA
+
+Esta regla se aplica a cualquier IA que cree o actualice un PR del repositorio.
+
+- La descripción debe ser concisa: un resumen breve de lo que contiene la tarea
+  y el estado de las pruebas (pasaron, fallaron o no se ejecutaron).
+- No pegues logs ni salidas completas de comandos en el PR. La evidencia TDD
+  exigida arriba se conserva en la conversación, no en la descripción del PR.
+- No añadas sugerencias de mantenimiento como recargar Graphify ni avisos
+  secundarios sobre problemas preexistentes ajenos al cambio, como finales CRLF.
+- Menciona solo los fallos o bloqueos que afecten al cambio y las condiciones
+  de aceptación que sigan pendientes. No presentes CI pendiente como aprobado.

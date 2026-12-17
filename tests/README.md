@@ -21,6 +21,8 @@ en `tests/.generated/unit.rbxlx`, ignorado por Git. La lógica bajo prueba sale 
 `src/`, no de una copia mantenida manualmente. El adaptador ejecuta ModuleScripts
 deserializados con `script`, `require` y caché de módulos. Solo TestEZ recibe un
 reloj para sus métricas y un adaptador de salida de `TestService`.
+Los módulos reciben también `Enum` de `@lune/roblox` para cargar los controles de
+`Config`; esto no simula servicios ni entrada del jugador.
 
 No se implementa el motor Roblox ni se ofrece un sandbox para código no confiable.
 Las pruebas que necesiten servicios reales, eventos físicos o red deben ejecutarse
