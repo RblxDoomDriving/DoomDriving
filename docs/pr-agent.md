@@ -1,8 +1,11 @@
 # Revisión con PR-Agent y Claude
 
-El workflow `.github/workflows/pr-agent.yml` ejecuta `/review` después de una
-aprobación humana, antes del merge. Publica una revisión en español como
-`github-actions[bot]`; no modifica código ni aprueba o fusiona el PR.
+El workflow `.github/workflows/pr-agent.yml` ejecuta una revisión completa después
+de una aprobación humana y también al comentar **`/revisor`** en el PR. Publica
+observaciones en español y una decisión formal como `github-actions[bot]`:
+**Changes requested** con hallazgos críticos, altos o medios, o **Approved**
+cuando la revisión completa ya no encuentra esos problemas. No modifica código
+ni fusiona el PR.
 
 ## Activación (administrador del repositorio)
 
@@ -26,20 +29,51 @@ En **Settings → Secrets and variables → Actions**:
    Si faltan la clave o el modelo, el job falla con una indicación sin mostrar
    sus valores. Si Anthropic rechaza el modelo o la clave, revisa los logs.
 
-La cuenta que crea un PR no puede aprobarlo. Una aprobación antigua no dispara
-retroactivamente el workflow: hace falta enviar una nueva aprobación.
+La cuenta que crea un PR no puede dar la aprobación humana inicial. Una aprobación
+antigua no dispara retroactivamente el workflow, pero puede autorizar `/revisor`.
+
+## Corregir observaciones y solicitar otra revisión
+
+1. Otro colaborador humano con permiso de escritura aprueba el commit actual.
+2. PR-Agent revisa y solicita cambios si encuentra hallazgos bloqueantes.
+3. Corrige los problemas, sube los commits y comenta exactamente `/revisor`
+   (sin argumentos). El autor del PR también puede solicitarlo si tiene escritura.
+4. Se repiten el escaneo de todo el historial del PR y la revisión completa. Si
+   no quedan críticos/altos/medios ni riesgos de seguridad, el bot aprueba el nuevo
+   SHA **sin otra aprobación humana**. Los hallazgos bajos no bloquean; una
+   clasificación desconocida sí.
+
+No basta con marcar un hilo como resuelto: el modelo reevalúa el código y los
+hallazgos anteriores. La decisión usa el JSON estructurado de PR-Agent, no busca
+palabras como «ALTO» en comentarios ajenos. Una salida ausente, inválida o con
+archivos/chunks sin revisar no produce aprobación; la ejecución falla.
+
+**Límite de autorización:** la aprobación humana anterior puede corresponder a
+un commit previo, pero debe seguir en estado `APPROVED` y su autor conservar
+escritura. Si se retira, se reemplaza por una solicitud de cambios, o GitHub la
+descarta por la regla de aprobaciones obsoletas, se necesita otra aprobación
+humana. No se eluden rulesets ni la protección de ramas. La aprobación del bot
+no garantiza satisfacer requisitos que exijan revisores humanos específicos.
+Tampoco dispara otros workflows mediante `GITHUB_TOKEN`: TestEZ conserva su
+activación independiente por aprobación y no se ejecuta de nuevo por este comando.
 
 ## Condiciones y seguridad
 
 - Solo PR del propio repositorio, abiertos y no borradores; nunca forks.
-- Solo eventos `pull_request_review: submitted` con estado `approved` y autor
-  humano. No se ejecuta por apertura, push, merge o comentarios `/review`.
+- Eventos `pull_request_review: submitted` con estado `approved` y autor humano,
+  o `issue_comment: created` con `/revisor` exacto de un humano con escritura y
+  aprobación humana previa. Nunca por issues normales, bots, apertura o push.
 - Antes del checkout se consulta la API para comprobar permisos, aprobación no
-  retirada/reemplazada y SHA todavía vigente. Se repite la validación antes de
-  invocar Claude, exigiendo también que la base del PR no haya cambiado.
+  retirada/reemplazada y SHA todavía vigente para la aprobación inicial. Para
+  `/revisor` se permite que la aprobación humana sea de un SHA anterior.
+  La política se carga por API de la rama predeterminada y se fija por SHA,
+  nunca se ejecuta la política modificada por el PR. Se revalida antes de Claude
+  y antes de publicar la decisión, exigiendo head y base iguales a los escaneados.
 - Cada nueva aprobación válida puede generar otra ejecución y coste.
-  La concurrencia cancela ejecuciones anteriores del mismo PR, pero no garantiza
-  que se eviten llamadas ya facturadas.
+  La concurrencia cancela ejecuciones anteriores elegibles del mismo PR; los
+  eventos ignorados (reviews de comentarios, solicitudes de cambios, bots o
+  comentarios normales) usan un grupo distinto por ejecución y no las cancelan.
+  Esto no garantiza que se eviten llamadas ya facturadas.
 - **Prepare**: checkout v7 por SHA, historial completo (`fetch-depth: 0`), sin
   credenciales persistentes, submódulos ni LFS. Este job usa token de solo lectura
   y no recibe `ANTHROPIC_KEY`. Solo ejecuta herramientas fijadas por el workflow,
@@ -53,10 +87,10 @@ retroactivamente el workflow: hace falta enviar una nueva aprobación.
   proveedor. El texto del PR sigue siendo entrada no confiable para un LLM.
 - Los workflows también forman parte de los cambios revisados: inspecciona
   cuidadosamente cualquier modificación de Actions antes de aprobarla.
-- No se cambia la protección de ramas. Este análisis es informativo, no una
-  aprobación obligatoria, y no impide el merge. Una modificación/retirada de la
-  aprobación o un push **durante** la llamada a Claude no se bloquea de forma
-  atómica: la comprobación previa no equivale a fijar el PR inmutable.
+- No se cambia la protección de ramas. Se envía una revisión formal de GitHub;
+  su efecto sobre el merge depende de los rulesets existentes. La última
+  validación no es atómica con la publicación: una carrera entre ambas llamadas
+  sigue siendo posible, pero la revisión queda ligada al SHA escaneado.
 - No reemplaza CI, TestEZ, TDD ni pruebas manuales en Roblox Studio.
 
 ## Escaneo CRÍTICO antes de enviar código a Claude
@@ -134,7 +168,7 @@ subagentes; no se inventan esos datos. `token_counts` queda `null` y el resumen
 indica que no hay traza disponible. No contiene prompts, respuestas, código,
 mensajes de commit ni logs brutos, que podrían contener credenciales.
 
-Si una aprobación validada termina en fallo de preparación o revisión, se publica
+Si una aprobación validada termina en fallo o cancelación de preparación o revisión, se publica
 un comentario con el enlace a la ejecución antes de reintentar. **No se usa
 `continue-on-error`**: el fallo original sigue rojo. Una cancelación global,
 timeout o indisponibilidad de GitHub puede impedir el aviso o la subida del
@@ -142,7 +176,8 @@ artefacto; no hay garantía de conservar datos si el runner no llega a audit.
 
 ## Versiones y pruebas
 
-Se usa la imagen oficial `pragent/pr-agent:0.51.0-github_action`, fijada por el
+Se usa la imagen oficial `pragent/pr-agent:0.51.0-github_action`, ejecutando su
+CLI `review --json-output` (la opción va antes de `review`), fijada por el
 digest multi-arquitectura
 `sha256:94c7134dc1d6addde4e3d62738d6076996e3cf0ef561fc5e15eb72d46667e2dd`.
 Al actualizarla, verifica el digest del nuevo release y vuelve a probar:
@@ -156,6 +191,16 @@ simulada y comprueban aislamiento, escaneo y configuración del workflow. No
 invocan Anthropic ni prueban publicación real en GitHub. La prueba completa
 requiere el secreto, la variable del modelo y la aprobación humana del PR de
 ejemplo. Usa solo credenciales sintéticas para probar detecciones.
+
+Prueba manual en GitHub tras integrar en la rama predeterminada (necesaria para
+recibir `issue_comment` y cargar la política de confianza):
+
+- Aprobación humana → observaciones altas/medias → **Changes requested**.
+- Corregir y comentar `/revisor` → revisión completa del nuevo SHA → **Approved**.
+- Un comentario de alguien sin escritura, un fork o una aprobación retirada
+  no debe autorizar la llamada a Anthropic.
+- Cambiar head/base durante Claude o simular un resultado incompleto no debe
+  publicar **Approved**. Confirmar que los hallazgos bajos no bloquean.
 
 Referencias: [PR-Agent](https://github.com/The-PR-Agent/pr-agent),
 [seguridad y pinning](https://github.com/The-PR-Agent/pr-agent/blob/v0.51.0/SECURITY.md).

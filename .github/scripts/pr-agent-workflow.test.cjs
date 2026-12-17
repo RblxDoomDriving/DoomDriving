@@ -13,6 +13,7 @@ function scriptFor(name) {
   assert.ok(step, `Missing step: ${name}`);
   const source = step.split("          script: |\n")[1]
     .split("\n      - name:")[0]
+    .split(/\n {2}\w+:\n/)[0]
     .split("\n").map((line) => line.replace(/^ {12}/, "")).join("\n");
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   return new AsyncFunction("github", "context", "core", "require", "process", source);
@@ -36,7 +37,7 @@ function harness() {
   const context = {
     repo: { owner: "owner", repo: "repo" },
     payload: {
-      action: "submitted", repository: { full_name: "owner/repo" },
+      action: "submitted", repository: { full_name: "owner/repo", default_branch: "main" },
       review: { ...review, state: "approved" },
       pull_request: structuredClone(pr),
     },
@@ -44,7 +45,15 @@ function harness() {
   const state = { permission: "write", reviews: [review] };
   const github = {
     rest: {
-      repos: { async getCollaboratorPermissionLevel() {
+      repos: {
+        async getCommit() { return { data: { sha: "d".repeat(40) } }; },
+        async getContent(params) {
+          assert.equal(params.path, ".github/scripts/revisor-policy.cjs");
+          return { data: { encoding: "base64", content: Buffer.from(
+            fs.readFileSync(path.join(__dirname, "revisor-policy.cjs"), "utf8")
+          ).toString("base64") } };
+        },
+        async getCollaboratorPermissionLevel() {
         return { data: { permission: state.permission } };
       } },
       pulls: {
@@ -62,7 +71,8 @@ function harness() {
 test("PR-Agent is isolated, immutable and configured only for Claude review", () => {
   const source = workflow();
   assert.match(source, /pull_request_review:\s+types: \[submitted\]/);
-  assert.doesNotMatch(source, /pull_request_target:|workflow_dispatch:|issue_comment:/);
+  assert.doesNotMatch(source, /pull_request_target:|workflow_dispatch:/);
+  assert.match(source, /issue_comment:\s+types: \[created\]/);
   const reviewJob = source.split("\n  review:\n")[1].split("\n  audit:\n")[0];
   assert.doesNotMatch(reviewJob, /actions\/checkout/);
   assert.match(reviewJob, /needs: prepare/);
@@ -77,8 +87,9 @@ test("PR-Agent is isolated, immutable and configured only for Claude review", ()
   assert.match(source, /CONFIG\.FALLBACK_MODELS: '\[\]'/);
   assert.match(source, /CONFIG\.USE_REPO_SETTINGS_FILE: "false"/);
   assert.match(source, /CONFIG\.USE_GLOBAL_SETTINGS_FILE: "false"/);
-  assert.match(source, /GITHUB_ACTION_CONFIG\.REVIEW_STATES: '\["approved"\]'/);
-  assert.match(source, /GITHUB_ACTION_CONFIG\.REVIEW_COMMANDS: '\["\/review"\]'/);
+  assert.match(source, /entrypoint: python/);
+  assert.match(source, /-m pr_agent\.cli/);
+  assert.match(source, /--json-output=\/github\/workspace\/pr-agent-review.json/);
   assert.match(source, /CONFIG\.RESPONSE_LANGUAGE: es-ES/);
   assert.match(source, /PR_REVIEWER\.PER_COMMIT_REVIEW: "false"/);
   assert.match(source, /CONFIG\.SKIP_UNCHANGED_DIFF: "false"/);
@@ -90,6 +101,17 @@ test("accepts a current internal approval by a writer", async () => {
   assert.equal(h.outputs["head-sha"], h.pr.head.sha);
   assert.equal(h.outputs["base-sha"], h.pr.base.sha);
 });
+
+for (const step of ["Validar aprobación humana vigente y PR interno", "Revalidar aprobación después del escaneo"]) {
+  test(`${step}: ignores deleted review authors`, async () => {
+    const h = harness();
+    h.state.reviews.push({ ...h.review, id: 8, user: null });
+    await scriptFor(step)(h.github, h.context, h.core, require, {
+      env: { SCANNED_SHA: h.pr.head.sha, SCANNED_BASE: h.pr.base.sha,
+        TRUSTED_POLICY_SHA: "d".repeat(40) },
+    });
+  });
+}
 
 const rejectedCases = {
   "fork": (h) => { h.pr.head.repo.full_name = "external/repo"; },
@@ -178,6 +200,68 @@ test("revalidation accepts the scanned SHA and base with a current approval", as
   );
 });
 
+test("/revisor reaches prepare and revalidation after a fix commit", async () => {
+  const h = harness();
+  h.pr.head.sha = "c".repeat(40);
+  h.context.payload.action = "created";
+  h.context.payload.issue = { number: 1, pull_request: {} };
+  h.context.payload.comment = {
+    body: "/revisor", user: { id: 1, login: "author", type: "User" },
+  };
+  delete h.context.payload.review;
+  delete h.context.payload.pull_request;
+  await validateApproval()(h.github, h.context, h.core, require);
+  assert.equal(h.outputs["head-sha"], h.pr.head.sha);
+  await scriptFor("Revalidar aprobación después del escaneo")(
+    h.github, h.context, h.core, require,
+    { env: { SCANNED_SHA: h.pr.head.sha, SCANNED_BASE: h.pr.base.sha,
+      TRUSTED_POLICY_SHA: "d".repeat(40) } },
+  );
+});
+
+for (const [name, expected, mutate] of [
+  ["clean", "APPROVE", () => {}],
+  ["medium finding", "REQUEST_CHANGES", (h, data) => {
+    data.review.key_issues_to_review.push({ issue_header: "[MEDIO] Fallo" });
+  }],
+  ["incomplete", "COMMENT", (h, data) => { data.coverage.failed_chunks = 1; }],
+  ["head changed", null, h => { h.pr.head.sha = "c".repeat(40); }],
+  ["base changed", null, h => { h.pr.base.sha = "c".repeat(40); }],
+  ["approval withdrawn", null, h => { h.review.state = "DISMISSED"; }],
+]) {
+  test(`formal decision: ${name}`, async () => {
+    const h = harness();
+    const env = {
+      SCANNED_SHA: h.pr.head.sha, SCANNED_BASE: h.pr.base.sha,
+      TRUSTED_POLICY_SHA: "d".repeat(40), GITHUB_WORKSPACE: "/empty",
+    };
+    const data = {
+      review: { key_issues_to_review: [], security_concerns: "No" },
+      coverage: { total_chunks: 1, failed_chunks: 0,
+        files_not_reviewed: [], files_partially_reviewed: [] },
+    };
+    let published;
+    let failed = false;
+    h.core.setFailed = () => { failed = true; };
+    h.github.rest.pulls.createReview = async params => { published = params; };
+    mutate(h, data);
+    const requireMock = name => name === "node:fs/promises"
+      ? { async readFile() { return JSON.stringify(data); } } : require(name);
+    const run = () => scriptFor("Publicar decisión formal en GitHub")(
+      h.github, h.context, h.core, requireMock, { env },
+    );
+    if (!expected) {
+      await assert.rejects(run);
+      assert.equal(published, undefined);
+    } else {
+      await run();
+      assert.equal(published.event, expected);
+      assert.equal(published.commit_id, env.SCANNED_SHA);
+      assert.equal(failed, expected === "COMMENT");
+    }
+  });
+}
+
 test("Luau prompt reviews real project contracts and never claims runtime validation", () => {
   const source = workflow();
   for (const text of [
@@ -224,6 +308,19 @@ for (const model of ["anthropic/claude-test", "not-a-model"]) {
     assert.ok(!JSON.stringify(written).includes("Secret"));
   });
 }
+
+test("cancelled review posts an explicit unfinished notice", async () => {
+  const h = harness();
+  h.context.serverUrl = "https://github.com";
+  h.context.runId = 123;
+  let body;
+  h.github.rest.issues = { async createComment(params) { body = params.body; } };
+  await scriptFor("Report an unfinished review on the PR")(h.github, h.context, {}, require, {
+    env: { SCAN_STATUS: "clean", PREPARE_RESULT: "success", REVIEW_RESULT: "cancelled" },
+  });
+  assert.match(body, /Se canceló/);
+  assert.match(body, /no se completó/);
+});
 
 for (const scanStatus of ["findings", "error", "clean"]) {
   test(`unfinished review comment is safe (${scanStatus})`, async () => {
