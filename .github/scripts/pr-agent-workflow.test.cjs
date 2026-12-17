@@ -19,6 +19,14 @@ function scriptFor(name) {
   return new AsyncFunction("github", "context", "core", "require", "process", source);
 }
 
+test("token budget leaves input capacity after reserving the maximum output", () => {
+  const source = workflow();
+  const total = Number(source.match(/CONFIG\.MAX_MODEL_TOKENS: "(\d+)"/)?.[1]);
+  const output = Number(source.match(/CONFIG\.MAX_OUTPUT_TOKENS: "(\d+)"/)?.[1]);
+  assert.equal(output, 50000);
+  assert.ok(total - output >= 32000, "Reservar al menos 32000 tokens para prompt, contexto y diff");
+});
+
 function validateApproval() {
   return scriptFor("Validar aprobación humana vigente y PR interno");
 }

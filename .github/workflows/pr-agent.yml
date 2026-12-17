@@ -250,7 +250,9 @@ jobs:
           CONFIG.REPO_CONTEXT_FROM_DEFAULT_BRANCH: "true"
           CONFIG.ENABLE_AUTO_APPROVAL: "false"
           CONFIG.PROPAGATE_COMMAND_ERRORS: "true"
-          CONFIG.MAX_MODEL_TOKENS: "32000"
+          # Reservar espacio para prompt/diff además de los 50000 de salida.
+          # PR-Agent sigue aplicando el límite real que conozca del modelo.
+          CONFIG.MAX_MODEL_TOKENS: "128000"
           CONFIG.MAX_OUTPUT_TOKENS: "50000"
           CONFIG.SKIP_UNCHANGED_DIFF: "false"
           PR_REVIEWER.PER_COMMIT_REVIEW: "false"
