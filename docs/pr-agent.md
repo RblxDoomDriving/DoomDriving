@@ -49,10 +49,23 @@ palabras como «ALTO» en comentarios ajenos. Una salida ausente, inválida o co
 archivos/chunks sin revisar no produce aprobación; la ejecución falla.
 
 **Límite de autorización:** la aprobación humana anterior puede corresponder a
-un commit previo, pero debe seguir en estado `APPROVED` y su autor conservar
-escritura. Si se retira, se reemplaza por una solicitud de cambios, o GitHub la
-descarta por la regla de aprobaciones obsoletas, se necesita otra aprobación
-humana. No se eluden rulesets ni la protección de ramas. La aprobación del bot
+un commit previo y su autor debe conservar escritura. Se admite su última
+decisión en estado `APPROVED` o `DISMISSED` **solo si GitHub confirma que se
+descartó automáticamente por commits nuevos**. Para esto se pagina el timeline
+del PR y se exige un único evento `review_dismissed` con el mismo `review_id`,
+estado original `approved` y `dismissal_commit_id` válido. Además se comprueba
+por API que ese commit sea posterior al aprobado y ancestro del head actual
+(o el propio head). Ni el mensaje de descarte ni quién hizo el push son prueba
+suficiente; una retirada manual no tiene ese commit de descarte.
+
+Una retirada manual, una solicitud de cambios posterior del mismo revisor,
+evidencia ausente/ambigua o un historial reescrito que no conserve esa cadena
+requieren otra aprobación humana. Se repite la validación antes de Claude y
+antes de la decisión formal; un error de API también bloquea la autorización.
+La aprobación inicial por evento sigue exigiendo el SHA vigente; esta excepción
+solo permite reintentos mediante `/revisor`. No se eluden rulesets ni la
+protección de ramas: la autorización del workflow no restaura la aprobación
+humana descartada en GitHub. La aprobación del bot
 no garantiza satisfacer requisitos que exijan revisores humanos específicos.
 Tampoco dispara otros workflows mediante `GITHUB_TOKEN`: TestEZ conserva su
 activación independiente por aprobación y no se ejecuta de nuevo por este comando.
@@ -199,6 +212,10 @@ recibir `issue_comment` y cargar la política de confianza):
 - Corregir y comentar `/revisor` → revisión completa del nuevo SHA → **Approved**.
 - Un comentario de alguien sin escritura, un fork o una aprobación retirada
   no debe autorizar la llamada a Anthropic.
+- Aprobación descartada automáticamente por un push descendiente → `/revisor`
+  debe ejecutar el análisis sin otra aprobación humana. Retirada manual
+  (incluso con mensaje que diga «automática») o solicitud humana de cambios
+  posterior → debe seguir bloqueado.
 - Cambiar head/base durante Claude o simular un resultado incompleto no debe
   publicar **Approved**. Confirmar que los hallazgos bajos no bloquean.
 

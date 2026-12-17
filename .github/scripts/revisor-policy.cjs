@@ -47,11 +47,36 @@ async function authorize(github, event, pr) {
     assert.notEqual(requester.id, pr.user.id, "El autor no puede aprobar su PR");
     return review;
   }
+  let timeline;
   for (const review of latest.values()) {
-    if (review.state.toUpperCase() === "APPROVED" && review.user.type === "User" &&
-        review.user.id !== pr.user.id && await canWrite(review.user)) return review;
+    if (review.user.type !== "User" || review.user.id === pr.user.id) continue;
+    const state = review.state.toUpperCase();
+    if (!["APPROVED", "DISMISSED"].includes(state) || !await canWrite(review.user)) continue;
+    if (state === "APPROVED") return review;
+    // DISMISSED no conserva el estado original en listReviews. Solo la evidencia
+    // de GitHub (no el mensaje editable ni el actor) permite recuperar la autorización.
+    timeline ??= await github.paginate(github.rest.issues.listEventsForTimeline, {
+      owner, repo, issue_number: pr.number, per_page: 100,
+    });
+    const dismissals = timeline.filter(item =>
+      item.event === "review_dismissed" && item.dismissed_review?.review_id === review.id
+    );
+    if (dismissals.length !== 1) continue; // Evidencia ausente o ambigua: fallar cerrado.
+    const dismissal = dismissals[0].dismissed_review;
+    if (dismissal.state !== "approved" ||
+        !/^[a-f0-9]{40}$/.test(dismissal.dismissal_commit_id || "") ||
+        !/^[a-f0-9]{40}$/.test(review.commit_id || "")) continue;
+    // Un push que reescriba el historial no hereda autorización de otra línea.
+    const { data: introduced } = await github.rest.repos.compareCommitsWithBasehead({
+      owner, repo, basehead: `${review.commit_id}...${dismissal.dismissal_commit_id}`,
+    });
+    if (introduced.status !== "ahead") continue;
+    const { data: current } = await github.rest.repos.compareCommitsWithBasehead({
+      owner, repo, basehead: `${dismissal.dismissal_commit_id}...${pr.head.sha}`,
+    });
+    if (["ahead", "identical"].includes(current.status)) return review;
   }
-  throw new Error("Se requiere una aprobación humana previa no retirada");
+  throw new Error("Se requiere una aprobación humana vigente o descartada automáticamente por commits verificables; no se aceptan retiradas manuales");
 }
 
 function decision(data) {

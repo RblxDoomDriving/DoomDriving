@@ -251,7 +251,7 @@ jobs:
           CONFIG.ENABLE_AUTO_APPROVAL: "false"
           CONFIG.PROPAGATE_COMMAND_ERRORS: "true"
           CONFIG.MAX_MODEL_TOKENS: "32000"
-          CONFIG.MAX_OUTPUT_TOKENS: "4096"
+          CONFIG.MAX_OUTPUT_TOKENS: "50000"
           CONFIG.SKIP_UNCHANGED_DIFF: "false"
           PR_REVIEWER.PER_COMMIT_REVIEW: "false"
           IGNORE.GLOB: '["DoomDriving.rbxlx", "tests/.generated/**", "tests/vendor/**", ".graphify/output/**", ".graphify/corpus/**"]'

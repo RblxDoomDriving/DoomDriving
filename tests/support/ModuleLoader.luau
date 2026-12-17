@@ -1,5 +1,7 @@
 -- Adaptador limitado para cargar ModuleScripts deserializados en Lune.
 -- No simula física, red ni servicios del motor; no es un sandbox de seguridad.
+-- selene: allow(incorrect_standard_library_use)
+local roblox = require("@lune/roblox")
 local ModuleLoader = {}
 
 function ModuleLoader.new(framework)
@@ -30,6 +32,7 @@ function ModuleLoader.new(framework)
 		local environment = setmetatable({}, { __index = getfenv(chunk) })
 		environment.script = module
 		environment.require = loadModule
+		environment.Enum = roblox.Enum
 		-- Solo TestEZ recibe su reloj y el adaptador de mensajes TestService.
 		if module == framework or module:IsDescendantOf(framework) then
 			environment.game = reportingGame

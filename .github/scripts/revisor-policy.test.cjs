@@ -18,12 +18,17 @@ function harness() {
     issue: { number: 1, pull_request: {} },
     comment: { body: "/revisor", user: { id: 1, login: "author", type: "User" } },
   };
-  const state = { reviews: [review], permission: "write" };
+  const state = { reviews: [review], permission: "write", timeline: [], compareCalls: [], comparisons: ["ahead", "identical"] };
+  const listReviews = () => {};
+  const listEventsForTimeline = () => {};
   const github = {
     rest: { repos: { async getCollaboratorPermissionLevel() {
       return { data: { permission: state.permission } };
-    } }, pulls: { listReviews() {} } },
-    async paginate() { return state.reviews; },
+    }, async compareCommitsWithBasehead(params) {
+      state.compareCalls.push(params.basehead);
+      return { data: { status: state.comparisons[state.compareCalls.length - 1] } };
+    } }, pulls: { listReviews }, issues: { listEventsForTimeline } },
+    async paginate(method) { return method === listReviews ? state.reviews : state.timeline; },
   };
   return { pr, event, state, github, review };
 }
@@ -50,6 +55,63 @@ test("re-review ignores historical reviews by deleted users", async () => {
   h.state.reviews.push({ ...h.review, id: 8, user: null });
   assert.equal((await policy().authorize(h.github, h.event, h.pr)).id, 7);
 });
+
+function staleApproval() {
+  const h = harness();
+  h.review.state = "DISMISSED";
+  h.pr.head.sha = "c".repeat(40);
+  h.state.timeline = [{
+    event: "review_dismissed",
+    dismissed_review: { review_id: h.review.id, state: "approved",
+      dismissal_commit_id: h.pr.head.sha, dismissal_message: null },
+  }];
+  return h;
+}
+
+test("re-review accepts an approval automatically dismissed by a new commit", async () => {
+  const h = staleApproval();
+  assert.equal((await policy().authorize(h.github, h.event, h.pr)).id, h.review.id);
+  assert.deepEqual(h.state.compareCalls, [
+    `${h.review.commit_id}...${h.pr.head.sha}`, `${h.pr.head.sha}...${h.pr.head.sha}`,
+  ]);
+});
+test("automatic dismissal remains valid after further descendant fixes", async () => {
+  const h = staleApproval();
+  h.pr.head.sha = "d".repeat(40);
+  h.state.comparisons = ["ahead", "ahead"];
+  assert.equal((await policy().authorize(h.github, h.event, h.pr)).id, h.review.id);
+});
+for (const [name, mutate] of Object.entries({
+  "manual dismissal with a convincing message": h => {
+    h.state.timeline[0].dismissed_review.dismissal_commit_id = null;
+    h.state.timeline[0].dismissed_review.dismissal_message = "Dismissed automatically after new commits";
+  },
+  "dismissed changes request": h => { h.state.timeline[0].dismissed_review.state = "changes_requested"; },
+  "another review's dismissal": h => { h.state.timeline[0].dismissed_review.review_id = 99; },
+  "missing timeline evidence": h => { h.state.timeline = []; },
+  "ambiguous duplicate evidence": h => { h.state.timeline.push(structuredClone(h.state.timeline[0])); },
+  "invalid dismissal SHA": h => { h.state.timeline[0].dismissed_review.dismissal_commit_id = "bad"; },
+  "no new commit": h => { h.state.comparisons = ["identical", "identical"]; },
+  "rewritten approval history": h => { h.state.comparisons = ["diverged", "ahead"]; },
+  "dismissal commit outside current history": h => { h.state.comparisons = ["ahead", "diverged"]; },
+  "newer human request for changes": h => {
+    h.state.reviews.push({ ...h.review, id: 8, state: "CHANGES_REQUESTED" });
+  },
+  "newer manual withdrawal": h => {
+    h.state.reviews.push({ ...h.review, id: 8 });
+    h.state.timeline.push({ event: "review_dismissed",
+      dismissed_review: { review_id: 8, state: "approved", dismissal_commit_id: null } });
+  },
+  "reviewer lost write permission": h => {
+    h.github.rest.repos.getCollaboratorPermissionLevel = async ({ username }) =>
+      ({ data: { permission: username === "human" ? "read" : "write" } });
+  },
+})) {
+  test(`automatic dismissal does not authorize ${name}`, async () => {
+    const h = staleApproval(); mutate(h);
+    await assert.rejects(() => policy().authorize(h.github, h.event, h.pr));
+  });
+}
 for (const [name, mutate] of Object.entries({
   "no human approval": h => { h.state.reviews = []; },
   "human withdrawal": h => { h.review.state = "DISMISSED"; },
