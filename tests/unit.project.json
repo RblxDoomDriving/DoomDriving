@@ -8,6 +8,12 @@
       },
       "Source": {
         "$className": "Folder",
+        "Config": {
+          "$path": "../src/shared/Config.luau"
+        },
+        "Contracts": {
+          "$path": "../src/shared/Contracts.luau"
+        },
         "PhoneRules": {
           "$path": "../src/client/PhoneRules.luau"
         },
