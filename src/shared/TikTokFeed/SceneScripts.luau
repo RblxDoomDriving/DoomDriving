@@ -320,8 +320,6 @@ S.Gatito = {
 	cues = { { t = 4.0, s = "pop", v = 1 }, { t = 5.7, s = "meow", v = 0.6 } },
 	init = function(ctx)
 		local kitten = ctx.spawnCat("Kitten")
-		local bm = ctx.model:FindFirstChild("Blocky")
-		bm:Destroy()
 		local blocky = ctx.Blocky.new({ name = "Blocky" })
 		blocky.Model.Parent = ctx.model
 		local sparks = {}

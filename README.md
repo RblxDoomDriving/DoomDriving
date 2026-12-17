@@ -95,6 +95,7 @@ Los scripts usan saltos de línea LF, definidos también en `.gitattributes`.
 - Que los mensajes `Checkpoint`, `Finish` y `Respawn` coincidan entre servidor y cliente.
 - El módulo real de checkpoints del build: orden, duplicados, tiempos mínimos,
   meta y continuación tras respawn mediante una secuencia de prueba.
+- Que cada `UIIcons.CLAVE` usada exista en `src/client/UIIcons.luau` y que `PHONE_BENCH` esté apagado.
 
 Las comprobaciones de rutas y mensajes son estáticas y cubren los patrones actuales;
 si se adopta otro patrón, hay que ampliar las pruebas. No ejecutan `Race.start` ni
@@ -159,6 +160,11 @@ lune run tests/runner-checks
 La primera suite prueba `CheckpointRules`: orden, duplicados, límites temporales y
 continuación con un reloj reiniciado por el llamador. No prueba el respawn real de
 `Race` ni simula física, `Touched`, replicación o servicios de Roblox.
+
+Las suites `PhoneRules` y `UIIcons` cubren el móvil: qué icono, color y contador enseña
+el corazón con y sin like, la animación a 15 fps con el móvil bajado, la vuelta del feed
+al pasar del último clip, y las claves y el formato de los IDs de los iconos. No prueban
+la interfaz ni que las imágenes carguen: eso se comprueba en Studio.
 
 El ciclo TDD es: escribir un caso que falle, ejecutar `lune run tests/unit`,
 implementar lo mínimo para pasarlo y refactorizar manteniendo los tests en verde.
@@ -514,6 +520,47 @@ Los vídeos del móvil (`src/client/Phone.luau`) son escenas 3D animadas en bucl
 
 Para añadir un clip: decorado en `SceneBuilder`, animación en `SceneScripts` y entrada en `Clips`.
 Música y efectos solo suenan con el móvil subido.
+
+Reglas para quien crea clips (DOO-11; límites provisionales hasta medir en un móvil de gama baja):
+
+- Una sola forma: escena por código en `ViewportFrame`. Nada de vídeo subido ni spritesheets.
+- Los personajes se crean una vez: los gatos en `SceneBuilder` (placeholder) y se animan con
+  `ctx.spawnCat`; lo que `init` crea (p. ej. un Blocky) no se crea también en el decorado.
+- Hasta ~150 piezas por escena (las actuales tienen entre 85 y 118) y 8-9 s de duración.
+- `update(ctx, S, t)` debe depender solo de `t`: los clips se guardan y se reinician al volver.
+- Para medir un clip nuevo: `PHONE_BENCH = true` en `Config` y leer las líneas `[ClipBench]`.
+
+Iconos del móvil: los IDs de las imágenes están en `src/client/UIIcons.luau` (navegación, corazón
+con y sin like y botón táctil). Cada icono es una imagen individual, cuadrada, con el glifo blanco sobre
+fondo transparente (el color se pone con `ImageColor3`); nada de hojas de sprites. Para añadir uno:
+clave en `UIIcons` y su caso en `tests/specs/UIIcons.spec.luau`. Las reglas puras del móvil (estado
+del like, 15 fps bajado, vuelta del feed) están en `src/client/PhoneRules.luau`.
+
+#### Benchmark de clips (`src/client/ClipBench.luau`)
+
+Herramienta de desarrollo, apagada por defecto. Antes de publicar el juego hay que sacar `ClipBench`
+del build: hoy viaja en el cliente aunque no se ejecute (`lune run tests/integration` falla si
+`PHONE_BENCH` se sube en `true`). Para usarla:
+
+1. Pon `PHONE_BENCH = true` en `src/shared/Config.luau` (no lo subas así).
+2. `rojo build default.project.json --output DoomDriving.rbxlx`, ábrelo en Studio y pulsa Play.
+3. Espera unos 90 s y copia las líneas `[ClipBench]` de Output (F9 en un dispositivo real).
+
+Imprime, por clip, el tiempo de construirlo, cambiarlo y animarlo; conduciendo, el coste de
+dibujado y la memoria sin móvil, con el móvil bajado y subido; y la misma medida para las tres
+formas de mostrar un clip. Resultado en PC (Roblox Studio, DOO-11):
+
+| | Escena 3D (`ViewportFrame`) | Vídeo (`VideoFrame`) | Spritesheet |
+|---|---|---|---|
+| Dibujado, CPU por frame | 2,62–2,66 ms | 2,52–2,69 ms | 2,30–2,49 ms |
+| Tiempo de carga | 1,2–1,5 ms | 200–650 ms | 5–6 ms en memoria |
+| Memoria añadida | 2–4 MB | ~20 MB | ~26 MB |
+| Descarga | 0 (solo sonidos) | el vídeo entero | ~1–4 MB por clip (estimación) |
+| Coste de producir | código | 2.000 Robux por vídeo | 4 imágenes por clip |
+
+Las tres van a 60 fps en PC. El vídeo medido es el de ejemplo de la documentación de Roblox y el
+spritesheet son hojas generadas en memoria. Falta medir en un móvil de gama baja: el simulador de
+dispositivos de Studio usa el hardware del PC y da los mismos números.
 
 ## Reglas
 

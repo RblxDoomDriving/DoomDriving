@@ -6,6 +6,8 @@ local Config = {
 
 	-- Conducción (se ajustan probando en Studio)
 	MAX_SPEED = 120, -- studs/s
+	INITIAL_SPEED = 60, -- contrato futuro: avance automático; no modifica Drive
+	SPEED_RAMP_DISTANCE = 5000, -- studs totales para subir linealmente de INITIAL_SPEED a MAX_SPEED
 	WHEEL_RADIUS = 2,
 	MOTOR_TORQUE = 60000,
 	MOTOR_ACCEL = 40, -- rad/s²: las ruedas ganan velocidad poco a poco (sin esto patinan y el coche trompea)
@@ -25,7 +27,26 @@ local Config = {
 	ROAD_WIDTH = 36, -- LANE_COUNT * LANE_WIDTH (lo comprueba tests/integration): solo carriles, sin arcén
 	ROAD_Y = 0.2, -- altura de la superficie: 0.2 sobre el suelo (Y = 0) para que no parpadee (z-fighting)
 	CAR_WIDTH = 8, -- ancho máximo de cualquier coche, ruedas incluidas
+	CAR_HEIGHT = 5,
+	CAR_LENGTH = 14,
+	TRUCK_WIDTH = 10,
+	TRUCK_HEIGHT = 10,
+	TRUCK_LENGTH = 30,
+	PEDESTRIAN_WIDTH = 2,
+	PEDESTRIAN_HEIGHT = 5,
+	PEDESTRIAN_LENGTH = 2,
 	LANE_MARGIN = 2, -- hueco mínimo entre el coche centrado y cada borde de su carril
+	HITBOX_INSET = 0.5, -- por cara: a cada dimensión de la parte se le resta 2 * HITBOX_INSET
+	NEAR_MISS_DISTANCE = 6, -- separación estrictamente menor entre cajas, solo carril contiguo
+	-- Los peatones centrados dejan 8 studs: no participan en NearMiss, ni durante transiciones.
+	NEAR_MISS_KINDS = table.freeze({ Car = true, Truck = true, Pedestrian = false }),
+
+	-- Contrato futuro de carretera infinita (solo datos; no genera ni mueve nada)
+	SEGMENT_LENGTH = 120,
+	SPAWN_AHEAD = 400, -- cubrir como mínimo esta distancia por delante; completar el último tramo
+	RECYCLE_BEHIND = 60, -- reciclar cuando el FINAL del tramo esté más de esta distancia detrás
+	WORLD_RECENTER_DISTANCE = 20000, -- recentrar al superar este Z local, conservando distancia lógica
+	OBSTACLES_STATIC = true,
 
 	-- Anti-trampas (servidor)
 	SPEED_TOLERANCE = 1.25, -- margen sobre MAX_SPEED antes de devolverte al checkpoint
@@ -44,6 +65,7 @@ local Config = {
 	PHONE_KEY = Enum.KeyCode.F,
 	LIKE_KEY = Enum.KeyCode.E,
 	PHONE_BLUR = 24,
+	PHONE_BENCH = false, -- solo desarrollo: true imprime el benchmark de clips (src/client/ClipBench) al entrar
 }
 
 return table.freeze(Config)

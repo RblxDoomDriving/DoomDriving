@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:
@@ -13,6 +14,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  workflow-tests:
+    name: Probar políticas de GitHub Actions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+
+      - name: Probar políticas y workflows
+        run: node --test .github/scripts/*.test.cjs
+
   graphify-hooks:
     name: Verificar hooks de Graphify
     runs-on: ubuntu-latest
@@ -22,12 +39,36 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Instalar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "24"
 
       - name: Probar hooks
         run: node --test .graphify/tools/test_agent_hooks.mjs
+
+  tdd:
+    name: Verificar TDD (spec con cada cambio en src/)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Descargar repositorio con historial
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+
+      - name: Probar el check
+        run: node --test .github/scripts/tdd-check.test.cjs
+
+      - name: Exigir un spec cuando cambia src/
+        env:
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node .github/scripts/tdd-check.cjs "${{ github.event.pull_request.base.ref }}"
 
   validate:
     name: Validar y construir

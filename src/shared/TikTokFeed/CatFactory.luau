@@ -124,7 +124,9 @@ function Cat.new(opts)
 	self.ch = opts.chubby or 1
 	self.humanHands = opts.humanHands == true
 
-	local m = Instance.new("Model")
+	-- opts.model: reutiliza las piezas de un gato ya construido (placeholder clonado) en vez de crearlas.
+	local reuse = opts.model
+	local m = reuse or Instance.new("Model")
 	m.Name = opts.name or ("Cat_" .. self.colorName)
 	m:SetAttribute("CatColor", self.colorName)
 	m:SetAttribute("CatScale", self.s)
@@ -137,7 +139,7 @@ function Cat.new(opts)
 	local P = {}
 	self.P = P
 	local function add(name, size, color, mat)
-		P[name] = mk(m, name, size, color, mat)
+		P[name] = reuse and m:FindFirstChild(name) or mk(m, name, size, color, mat)
 		return P[name]
 	end
 
@@ -176,8 +178,10 @@ function Cat.new(opts)
 		end
 	end
 	for _, side in ipairs({ "L", "R" }) do
-		P["Ear" .. side] = mkWedge(m, "Ear" .. side, V3(0.22, 0.8, 0.7) * s * hs, pal.fur)
-		P["EarIn" .. side] = mkWedge(m, "EarIn" .. side, V3(0.06, 0.5, 0.42) * s * hs, PINK)
+		P["Ear" .. side] = reuse and m:FindFirstChild("Ear" .. side)
+			or mkWedge(m, "Ear" .. side, V3(0.22, 0.8, 0.7) * s * hs, pal.fur)
+		P["EarIn" .. side] = reuse and m:FindFirstChild("EarIn" .. side)
+			or mkWedge(m, "EarIn" .. side, V3(0.06, 0.5, 0.42) * s * hs, PINK)
 		add("Eye" .. side, V3(0.46, 0.52, 0.04) * s * hs, pal.eye)
 		add("Pupil" .. side, V3(0.14, 0.42, 0.02) * s * hs, BLACK)
 		add("Shine" .. side, V3(0.1, 0.1, 0.02) * s * hs, WHITE)
@@ -420,7 +424,8 @@ function Cat:Destroy()
 	self.Model = nil
 end
 
--- Crea un gato a partir de un modelo "placeholder" (hecho con Cat.new en edicion) y lo sustituye.
+-- Convierte un modelo "placeholder" (hecho con Cat.new en SceneBuilder y clonado) en un gato animable,
+-- reutilizando sus piezas: reconstruirlo desde cero costaba ~10x más que clonar la escena (DOO-11).
 function Cat.fromPlaceholder(ph)
 	local c = Cat.new({
 		color = ph:GetAttribute("CatColor"),
@@ -429,10 +434,9 @@ function Cat.fromPlaceholder(ph)
 		chubby = ph:GetAttribute("Chubby"),
 		humanHands = ph:GetAttribute("HumanHands"),
 		name = ph.Name,
+		model = ph,
 	})
 	c.state.root = ph:GetAttribute("RootCFrame") or CFrame.identity
-	c.Model.Parent = ph.Parent
-	ph:Destroy()
 	c:Apply()
 	return c
 end
