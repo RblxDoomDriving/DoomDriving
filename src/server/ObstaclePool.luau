@@ -2,7 +2,7 @@
 -- Crea, coloca y recicla los obstáculos de la carretera. No lee Config ni el mundo: recibe las medidas
 -- en `settings`, así se prueba con TestEZ (tests/specs/ObstaclePool.spec.luau). Obstacles lo conecta al juego.
 -- Cada obstáculo es una Part invisible del tamaño acordado (la caja de choque) con la etiqueta "Obstacle",
--- los atributos Kind y Lane, y el modelo provisional dentro como piezas sin colisión.
+-- los atributos del contrato (Kind, Lane, ObstacleId y SegmentId) y el modelo provisional dentro como piezas sin colisión.
 export type Settings = {
 	sizes: { [string]: Vector3 }, -- caja de cada Kind
 	laneX: { number }, -- centro de cada carril
@@ -12,7 +12,7 @@ export type Settings = {
 	parent: Instance,
 }
 export type Pool = {
-	spawn: (kind: string, lane: number, z: number) -> Part,
+	spawn: (kind: string, lane: number, z: number, segmentId: string) -> Part,
 	update: (playerZ: number) -> (),
 	destroy: () -> (),
 }
@@ -22,6 +22,9 @@ type Piece = { name: string, size: Vector3, offset: Vector3, color: Color3, whee
 type Obstacle = { root: Part, kind: string, pieces: { { part: Part, offset: CFrame } } }
 
 local ObstaclePool = {}
+
+-- Identidades entregadas en este servidor: no se repiten ni al reciclar ni al crear otro pool.
+local lastId = 0
 
 local BLACK = Color3.fromRGB(25, 25, 25)
 local GLASS = Color3.fromRGB(20, 26, 40)
@@ -137,9 +140,11 @@ function ObstaclePool.new(settings: Settings): Pool
 	local pool = {}
 
 	-- Coloca un obstáculo centrado en el carril y en `z`. Reutiliza uno reciclado del mismo Kind si lo hay.
-	function pool.spawn(kind: string, lane: number, z: number): Part
+	-- segmentId: tramo de la carretera al que pertenece. ObstacleId es nuevo en cada llamada.
+	function pool.spawn(kind: string, lane: number, z: number, segmentId: string): Part
 		local size = assert(settings.sizes[kind], `Tipo de obstáculo desconocido: {kind}`)
 		local x = assert(settings.laneX[lane], `Carril inexistente: {lane}`)
+		assert(type(segmentId) == "string" and segmentId ~= "", "Falta el tramo del obstáculo")
 
 		local obstacle = table.remove(free[kind]) or build(kind, size)
 		local root = obstacle.root
@@ -148,7 +153,10 @@ function ObstaclePool.new(settings: Settings): Pool
 		for _, piece in obstacle.pieces do
 			piece.part.CFrame = at * piece.offset
 		end
+		lastId += 1
 		root:SetAttribute("Lane", lane)
+		root:SetAttribute("ObstacleId", `obstacle-{lastId}`)
+		root:SetAttribute("SegmentId", segmentId)
 		root:AddTag("Obstacle")
 		root.Parent = settings.parent
 		table.insert(active, obstacle)
@@ -164,6 +172,11 @@ function ObstaclePool.new(settings: Settings): Pool
 			local front = obstacle.root.CFrame.Position.Z + obstacle.root.Size.Z / 2
 			if front < limit then
 				table.remove(active, i)
+				-- Sin etiqueta ni referencias antes de guardarlo: nadie debe tratarlo como un obstáculo vivo.
+				obstacle.root:RemoveTag("Obstacle")
+				for _, name in { "Lane", "ObstacleId", "SegmentId" } do
+					obstacle.root:SetAttribute(name, nil)
+				end
 				obstacle.root.Parent = nil
 				table.insert(free[obstacle.kind], obstacle)
 			end

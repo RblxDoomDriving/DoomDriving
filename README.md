@@ -146,21 +146,22 @@ análisis estático de tipos ni pruebas de jugabilidad.
 ### Obstáculos
 
 `src/server/Obstacles.luau` crea coches y camiones provisionales en un carril y los
-recicla al quedar atrás. La lógica está en `src/server/ObstaclePool.luau`. Todavía no se
+recicla al quedar atrás. Las medidas salen de `Config`. La lógica está en `src/server/ObstaclePool.luau`. Todavía no se
 carga desde `init.server.luau`: los bloques naranjas de la pista siguen en `Track`.
 
 | Función | Qué hace |
 |---|---|
 | `init()` | Crea `Workspace.World.Obstacles` |
-| `spawn(kind, lane, z)` | Coloca un `"Car"` o `"Truck"` en el carril 1, 2 o 3 |
+| `spawn(kind, lane, z, segmentId)` | Coloca un `"Car"` o `"Truck"` en el carril 1, 2 o 3 de un tramo |
 | `update(playerZ)` | Recicla los que quedaron atrás de esa distancia |
 | `destroy()` | Lo quita todo |
 
-Cada obstáculo es una `Part` con la etiqueta `Obstacle` y los atributos `Kind` y `Lane`.
+Cada obstáculo es una `Part` con la etiqueta `Obstacle` y los atributos `Kind`, `Lane`,
+`ObstacleId` y `SegmentId` de [`docs/contratos.md`](docs/contratos.md).
 Para verlos en Studio, pega esto en la barra de comandos:
 
 ```lua
-local O = require(game.ServerScriptService.Server.Obstacles) O.init() for i = 1, 9 do O.spawn(if i % 2 == 0 then "Truck" else "Car", i % 3 + 1, i * 45) end
+local O = require(game.ServerScriptService.Server.Obstacles) O.init() for i = 1, 9 do O.spawn(if i % 2 == 0 then "Truck" else "Car", i % 3 + 1, i * 45, "prueba") end
 ```
 
 Después, `O.update(300)` simula que el jugador va por Z = 300 (en la misma línea, porque

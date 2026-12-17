@@ -2,12 +2,6 @@
 -- Constantes propias del servidor, una sección por módulo de src/server.
 -- Las que también usa el cliente, o forman parte de un contrato (docs/contratos.md), van en Shared.Config.
 local Constants = {
-	-- Obstacles: medidas provisionales en studs. shortcut: DOO-27 las fija en Config; al entrar, leerlas de allí.
-	Obstacles = table.freeze({
-		SIZES = table.freeze({ Car = Vector3.new(8, 5, 14), Truck = Vector3.new(10, 10, 30) }),
-		RECYCLE_BEHIND = 60, -- distancia por detrás del jugador a la que se recicla
-	}),
-
 	-- Race: vigilancia de caídas, vuelcos y velocidades imposibles.
 	Race = table.freeze({
 		CHECK_INTERVAL = 0.5, -- segundos entre comprobaciones

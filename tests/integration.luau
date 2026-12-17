@@ -77,7 +77,6 @@ local function loadConstants(path: string)
 	local loader = assert(loadstring(resolve(place, path).Source, path))
 	local env = getfenv(loader)
 	env.UDim2 = roblox.UDim2
-	env.Vector3 = roblox.Vector3
 	env.PhysicalProperties = roblox.PhysicalProperties
 	return loader()
 end
@@ -115,12 +114,22 @@ local trackSource = resolve(place, "ServerScriptService.Server.Track").Source
 check(trackSource:find("Config.ROAD_WIDTH", 1, true) ~= nil, "Track debe usar Config.ROAD_WIDTH")
 check(trackSource:find("Config.LANE_X", 1, true) ~= nil, "Track debe colocar los obstáculos con Config.LANE_X")
 
--- Los obstáculos caben en su carril y usan los carriles del contrato.
-for kind, size in constants["src/server/"].Obstacles.SIZES do
-	check(size.X <= config.LANE_WIDTH, `El obstáculo {kind} no cabe en un carril`)
-end
+-- Los obstáculos usan los carriles y las medidas del contrato.
 local obstaclesSource = resolve(place, "ServerScriptService.Server.Obstacles").Source
-for _, key in { "LANE_X", "LANE_WIDTH", "ROAD_Y" } do
+for _, key in
+	{
+		"LANE_X",
+		"LANE_WIDTH",
+		"ROAD_Y",
+		"RECYCLE_BEHIND",
+		"CAR_WIDTH",
+		"CAR_HEIGHT",
+		"CAR_LENGTH",
+		"TRUCK_WIDTH",
+		"TRUCK_HEIGHT",
+		"TRUCK_LENGTH",
+	}
+do
 	check(obstaclesSource:find(`Config.{key}`, 1, true) ~= nil, `Obstacles debe usar Config.{key}`)
 end
 

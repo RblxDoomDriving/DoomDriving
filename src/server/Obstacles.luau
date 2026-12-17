@@ -5,15 +5,19 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Constants = require(script.Parent.Constants)
 local ObstaclePool = require(script.Parent.ObstaclePool)
 
 export type Interface = {
 	init: () -> (),
 	start: () -> (),
-	spawn: (kind: string, lane: number, z: number) -> Part,
+	spawn: (kind: string, lane: number, z: number, segmentId: string) -> Part,
 	update: (playerZ: number) -> (),
 	destroy: () -> (),
+}
+
+local SIZES = {
+	Car = Vector3.new(Config.CAR_WIDTH, Config.CAR_HEIGHT, Config.CAR_LENGTH),
+	Truck = Vector3.new(Config.TRUCK_WIDTH, Config.TRUCK_HEIGHT, Config.TRUCK_LENGTH),
 }
 
 local pool: ObstaclePool.Pool?
@@ -39,23 +43,23 @@ local Obstacles: Interface = {
 		container.Parent = getWorld()
 		folder = container
 		pool = ObstaclePool.new({
-			sizes = Constants.Obstacles.SIZES,
+			sizes = SIZES,
 			laneX = Config.LANE_X,
 			laneWidth = Config.LANE_WIDTH,
 			roadY = Config.ROAD_Y,
-			recycleBehind = Constants.Obstacles.RECYCLE_BEHIND,
+			recycleBehind = Config.RECYCLE_BEHIND,
 			parent = container,
 		})
 	end,
 
 	start = function() end, -- los patrones de aparición van en otro ticket
 
-	-- kind: "Car" o "Truck". lane: 1 a 3. z: centro del obstáculo.
-	spawn = function(kind, lane, z)
-		return assert(pool, "Falta llamar a Obstacles.init()").spawn(kind, lane, z)
+	-- kind: "Car" o "Truck". lane: 1 a 3. z: centro del obstáculo. segmentId: tramo vivo en el que cae entero.
+	spawn = function(kind, lane, z, segmentId)
+		return assert(pool, "Falta llamar a Obstacles.init()").spawn(kind, lane, z, segmentId)
 	end,
 
-	-- Recicla los que quedaron atrás. playerZ: posición del jugador en Z, real o simulada.
+	-- Recicla los que quedaron atrás. playerZ: Z del jugador, real o simulada; con varios, la del último.
 	update = function(playerZ)
 		assert(pool, "Falta llamar a Obstacles.init()").update(playerZ)
 	end,
