@@ -42,10 +42,15 @@ function harness() {
       pull_request: structuredClone(pr),
     },
   };
-  const state = { permission: "write", reviews: [review] };
+  const state = { permission: "write", reviews: [review], timeline: [] };
+  const listEventsForTimeline = () => {};
   const github = {
     rest: {
       repos: {
+        async compareCommitsWithBasehead({ basehead }) {
+          const [base, head] = basehead.split("...");
+          return { data: { status: base === head ? "identical" : "ahead" } };
+        },
         async getCommit() { return { data: { sha: "d".repeat(40) } }; },
         async getContent(params) {
           assert.equal(params.path, ".github/scripts/revisor-policy.cjs");
@@ -60,8 +65,9 @@ function harness() {
         async get() { return { data: pr }; },
         listReviews() {},
       },
+      issues: { listEventsForTimeline },
     },
-    async paginate() { return state.reviews; },
+    async paginate(method) { return method === listEventsForTimeline ? state.timeline : state.reviews; },
   };
   const outputs = {};
   const core = { setOutput(name, value) { outputs[name] = value; } };
@@ -103,6 +109,23 @@ test("accepts a current internal approval by a writer", async () => {
 });
 
 for (const step of ["Validar aprobación humana vigente y PR interno", "Revalidar aprobación después del escaneo"]) {
+  test(`${step}: /revisor accepts an automatically dismissed approval`, async () => {
+    const h = harness();
+    h.review.state = "DISMISSED";
+    h.pr.head.sha = "c".repeat(40);
+    h.context.payload.action = "created";
+    h.context.payload.issue = { number: 1, pull_request: {} };
+    h.context.payload.comment = { body: "/revisor", user: { id: 1, login: "author", type: "User" } };
+    delete h.context.payload.review;
+    delete h.context.payload.pull_request;
+    h.state.timeline = [{ event: "review_dismissed",
+      dismissed_review: { review_id: h.review.id, state: "approved", dismissal_commit_id: h.pr.head.sha } }];
+    await scriptFor(step)(h.github, h.context, h.core, require, {
+      env: { SCANNED_SHA: h.pr.head.sha, SCANNED_BASE: h.pr.base.sha,
+        TRUSTED_POLICY_SHA: "d".repeat(40) },
+    });
+  });
+
   test(`${step}: ignores deleted review authors`, async () => {
     const h = harness();
     h.state.reviews.push({ ...h.review, id: 8, user: null });
