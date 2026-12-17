@@ -97,6 +97,7 @@ test("PR-Agent is isolated, immutable and configured only for Claude review", ()
   assert.match(source, /-m pr_agent\.cli/);
   assert.match(source, /--json-output=\/github\/workspace\/pr-agent-review.json/);
   assert.match(source, /CONFIG\.RESPONSE_LANGUAGE: es-ES/);
+  assert.match(source, /CONFIG\.MAX_OUTPUT_TOKENS: "50000"/);
   assert.match(source, /PR_REVIEWER\.PER_COMMIT_REVIEW: "false"/);
   assert.match(source, /CONFIG\.SKIP_UNCHANGED_DIFF: "false"/);
 });
