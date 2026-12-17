@@ -22,6 +22,12 @@
         },
         "CheckpointRules": {
           "$path": "../src/server/CheckpointRules.luau"
+        },
+        "PlayerProfile": {
+          "$path": "../src/shared/PlayerProfile.luau"
+        },
+        "PlayerProfileFake": {
+          "$path": "../src/shared/PlayerProfileFake.luau"
         }
       },
       "Specs": {
