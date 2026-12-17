@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 
 function latestDecision(reviews, reviewerId) {
   const decisions = reviews.filter((review) =>
-    review.user.id === reviewerId &&
+    review.user?.id === reviewerId &&
     ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].includes(review.state.toUpperCase())
   );
   decisions.sort((a, b) => b.id - a.id);

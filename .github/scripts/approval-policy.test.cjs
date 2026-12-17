@@ -61,6 +61,11 @@ test("una solicitud de cambios posterior invalida la aprobación anterior", () =
   assert.throws(() => check(input));
 });
 
+test("ignora reviews antiguas de usuarios eliminados", () => {
+  const { review } = inputs();
+  assert.equal(latestDecision([{ ...review, id: 8, user: null }, review], 2), review);
+});
+
 test("no usa la aprobación de otro revisor", () => {
   const { review } = inputs();
   assert.throws(() => latestDecision([review], 99));
