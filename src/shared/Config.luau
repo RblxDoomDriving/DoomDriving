@@ -38,6 +38,8 @@ local Config = {
 	LANE_MARGIN = 2, -- hueco mínimo entre el coche centrado y cada borde de su carril
 	HITBOX_INSET = 0.5, -- por cara: a cada dimensión de la parte se le resta 2 * HITBOX_INSET
 	NEAR_MISS_DISTANCE = 6, -- separación estrictamente menor entre cajas, solo carril contiguo
+	-- Los peatones centrados dejan 8 studs: no participan en NearMiss, ni durante transiciones.
+	NEAR_MISS_KINDS = table.freeze({ Car = true, Truck = true, Pedestrian = false }),
 
 	-- Contrato futuro de carretera infinita (solo datos; no genera ni mueve nada)
 	SEGMENT_LENGTH = 120,

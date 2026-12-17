@@ -45,8 +45,8 @@ export type Segment = {
 	length: number,
 }
 export type Obstacle = {
-	obstacleId: string,
-	segmentId: string,
+	ObstacleId: string, -- mismos nombres que los atributos de la raíz; no los del payload
+	SegmentId: string,
 	Kind: ObstacleKind,
 	Lane: Lane,
 }
@@ -64,6 +64,12 @@ local function event(
 	fields: { string },
 	checks: { string }
 ): EventDescriptor
+	if emitter == "client" and receiver == "server" then
+		-- Obligación futura común, no un limitador implementado.
+		-- TODO(seguridad): revisar exploits por ráfagas y alternancia entre los cuatro remotos
+		-- antes de habilitarlos; limitar antes de mutaciones, premios o escrituras.
+		table.insert(checks, 1, "rate limiting por jugador")
+	end
 	return table.freeze({
 		Emitter = emitter,
 		Receiver = receiver,
@@ -105,6 +111,8 @@ return table.freeze({
 		}, {
 			"partida activa",
 			"obstaculo vivo",
+			"Config.NEAR_MISS_KINDS[Kind]=true",
+			"carril mas cercano en X; empate menor indice",
 			"carril contiguo al pasar",
 			"sin colision",
 			"clearance<Config.NEAR_MISS_DISTANCE",

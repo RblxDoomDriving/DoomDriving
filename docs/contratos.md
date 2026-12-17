@@ -44,6 +44,7 @@ hacia **+Z**.
 | Peatón: ancho × alto × largo | 2 × 5 × 2 studs | `PEDESTRIAN_WIDTH`, `PEDESTRIAN_HEIGHT`, `PEDESTRIAN_LENGTH` |
 | Reducción de hitbox por cara | 0,5 stud | `HITBOX_INSET` |
 | Umbral de casi-choque | Menos de 6 studs | `NEAR_MISS_DISTANCE` |
+| Tipos que pueden generar casi-choque | `Car`, `Truck`; no `Pedestrian` | `NEAR_MISS_KINDS` |
 
 - **El carril 1 es el de la izquierda del conductor.** En Roblox, mirando hacia +Z la
   izquierda es **+X**, así que el carril 1 está en X = +12 y el 3 en X = −12. Usa siempre
@@ -148,6 +149,11 @@ No etiquetar también sus hijos: una raíz equivale a un obstáculo.
 | `ObstacleId` | string no vacío, único por activación |
 | `SegmentId` | string del tramo vivo al que pertenece |
 
+El tipo `Contracts.Obstacle` usa exactamente `ObstacleId`, `SegmentId`, `Kind`
+y `Lane`, como estos atributos. Los payloads de eventos conservan `obstacleId`
+y los avisos de tramos, `segmentId`: son representaciones distintas y su
+conversión debe ser explícita.
+
 `Obstacles` será el dueño de altas y bajas, reaccionará a los avisos de `Road` y
 validará etiqueta, atributos, dimensiones y pertenencia a un tramo. Todos sus
 componentes serán inicialmente estáticos/anclados. Se colocan íntegramente dentro
@@ -166,10 +172,29 @@ da una hitbox de 9 × 9 × 29.
 del coche cruza el frente del obstáculo hacia +Z), se considera la separación
 mínima no negativa entre las superficies de sus hitboxes durante el paso.
 Debe ser estrictamente menor que `NEAR_MISS_DISTANCE`, no haber habido contacto
-y el obstáculo debe estar en un carril contiguo al del coche en el instante de
-menor separación (`abs(laneCoche - Lane) == 1`). No es distancia entre centros.
+y el obstáculo debe tener `Config.NEAR_MISS_KINDS[Kind] == true` y estar en un
+carril contiguo al del coche en el instante de menor separación
+(`abs(laneCoche - Lane) == 1`). No es distancia entre centros.
 Cada obstáculo puede generar como máximo un casi-choque por partida; una colisión
 lo excluye. El servidor guarda esa identidad aunque la raíz se recicle.
+
+**Decisión de alcance:** solo `Car` y `Truck` generan `NearMiss`; `Pedestrian`
+queda excluido, incluso durante un cambio de carril. No se descentran los
+obstáculos ni se aumenta el umbral para compensarlo. Con ambos centros en
+`LANE_X` de carriles contiguos, la separación lateral entre hitboxes es
+`LANE_WIDTH - (CAR_WIDTH - 2 * HITBOX_INSET) / 2
+- (anchoObstaculo - 2 * HITBOX_INSET) / 2`: 5 studs para coche, 4 para camión
+y 8 para peatón. Los dos primeros quedan bajo 6; el tercero no.
+`tests/specs/Config.spec.luau` comprueba cada Kind y cada par de carriles contiguos.
+
+**Carril durante la transición:** en cada instante se usa el índice cuyo centro
+`LANE_X` tiene menor distancia absoluta a la X del centro del coche, calculada
+por el servidor. En empate se elige el menor índice, no el carril de origen ni
+el destino solicitado por el cliente. Por ejemplo, X = +6 pertenece al carril 1
+y X = −6 al 2. Para `NearMiss` se guarda ese carril en el instante de separación
+mínima; si el mismo mínimo se alcanza varias veces, se toma la primera en orden
+temporal. Esta regla no cambia el atributo `Lane` del obstáculo ni sustituye
+la medición geométrica de separación o contacto.
 
 ## Tabla de eventos de partida y móvil
 
@@ -181,12 +206,21 @@ inactivas, campos inesperados, tipos incorrectos, números NaN/infinitos y
 secuencias repetidas o anteriores antes de cambiar estado. Los mensajes se
 procesan en orden. Los avisos del servidor se destinan al cliente de esa partida.
 
+**Rate limiting obligatorio por jugador:** los cuatro eventos cliente→servidor
+deben limitarse en el servidor antes de cambiar estado, acreditar premios o
+escribir datos. Se requiere un presupuesto agregado por jugador para evitar
+eludirlo alternando eventos, además de límites por evento. Las peticiones
+rechazadas también consumen presupuesto; no se encolan para ejecutarlas después.
+Los límites y ráfagas permitidas se fijarán en constantes del servidor y tendrán
+pruebas antes de habilitar cualquier remoto. `ServerChecks` declara esta
+obligación, no un control ya implementado.
+
 | Evento | Quién emite → recibe | Datos además de `runId`, `sequence` | Qué valida/calcula el servidor |
 |---|---|---|---|
 | `RunStarted` | Servidor (`Match`) → cliente | `distance: number`, `speed: number`, `lane: Lane` | No hay partida activa; asigna ID y empieza con distancia 0, `INITIAL_SPEED` y `LANE_START` |
 | `RunEnded` | Servidor (`Match`) → cliente | `distance: number`, `reason: "Collision" \| "Quit"` | Partida activa, motivo permitido y distancia autoritativa; termina una sola vez |
 | `Collision` | Servidor (`Obstacles`, coordinado con `Match`) → cliente | `obstacleId: string`, `lane: Lane`, `distance: number` | Obstáculo vivo de la partida, carril válido y contacto real de hitboxes; una vez por obstáculo |
-| `NearMiss` | Servidor (`Obstacles`) → cliente | `obstacleId: string`, `lane: Lane`, `distance: number`, `clearance: number` | Paso completo, carril contiguo, separación mínima finita menor de 6, sin colisión y sin premio previo |
+| `NearMiss` | Servidor (`Obstacles`) → cliente | `obstacleId: string`, `lane: Lane`, `distance: number`, `clearance: number` | Solo Kind habilitado, paso completo, carril contiguo según X y desempate definido, separación mínima finita menor de 6, sin colisión y sin premio previo |
 | `PhoneRaised` | Cliente (`Phone`) → servidor | Ninguno | Partida propia activa y transición de bajado a subido |
 | `PhoneLowered` | Cliente (`Phone`) → servidor | Ninguno | Partida propia activa y transición de subido a bajado |
 | `VideoWatched` | Cliente (`Phone`) → servidor | `videoId: string`, `watchedSeconds: number` | Vídeo conocido del catálogo, móvil subido y tiempo positivo finito no mayor al tiempo transcurrido elegible que el servidor aún no ha acreditado |
@@ -204,10 +238,30 @@ solo durante intervalos con móvil subido y partida activa; descuenta lo acredit
 y cierra el intervalo al bajar el móvil o terminar. Un like expresa el estado
 deseado: repetir `liked = true` no suma otro like.
 Estas validaciones limitan fraude, pero no prueban que una persona miró el vídeo.
-No se fija aún un mínimo de segundos para premios ni un transporte o límite de
-frecuencia de red; requerirán contrato y pruebas antes de implementar recompensas.
+No se fija aún un mínimo de segundos para premios, transporte ni valores
+numéricos de frecuencia o ráfaga; requerirán contrato y pruebas antes de habilitar
+remotos o recompensas. El rate limiting por jugador sí es obligatorio desde este
+contrato, aunque los números sigan pendientes.
 Los eventos heredados `RaceEvent` (`Checkpoint`, `Finish`, `Respawn`) siguen
 vigentes en el prototipo y no se reemplazan en esta tarea.
+
+### Revisión anti-exploits pendiente antes de implementar remotos
+
+**TODO(seguridad): revisión profunda obligatoria.** No hay hoy remotos de estos
+cuatro eventos, por lo que esto no describe una vulnerabilidad explotable actual.
+La idempotencia no frena `liked = true/false` alternados ni subir/bajar el móvil
+en bucle: cada transición puede ser válida y aun así agotar CPU o escrituras.
+Revisar presupuestos agregados y por evento, ráfagas, replay/secuencias,
+suplantación de partida, tiempos manipulados, payloads excesivos y limpieza
+de contadores al desconectar sin permitir reiniciarlos al cambiar de partida.
+Verificar que tráfico inválido o limitado no genera premios, trabajo diferido
+ni escrituras; agrupar persistencia fuera del handler y respetar el presupuesto
+de DataStore. El cliente nunca es autoridad sobre actividad vista o recompensas.
+
+La implementación futura deberá tener pruebas unitarias de límites y transiciones,
+y una prueba manual multicliente en Studio con ráfagas, alternancia de los cuatro
+eventos, desconexión y latencia. El catálogo por sí solo no acredita protección
+anti-exploits ni sustituye esa revisión.
 
 ## Aceptación y revisión de DOO-27
 

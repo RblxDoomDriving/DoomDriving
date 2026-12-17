@@ -1,6 +1,21 @@
 -- selene: allow(undefined_variable)
 return function()
 	describe("Contracts", function()
+		it("exige rate limiting por jugador en los cuatro eventos cliente a servidor", function()
+			local contracts = require(script.Parent.Parent.Source.Contracts)
+			for _, name in { "PhoneRaised", "PhoneLowered", "VideoWatched", "VideoLiked" } do
+				local checks = contracts.Events[name].ServerChecks
+				expect(table.find(checks, "rate limiting por jugador") ~= nil).to.equal(true)
+			end
+		end)
+
+		it("acota el casi-choque a Kind habilitado y carril geometrico con desempate", function()
+			local contracts = require(script.Parent.Parent.Source.Contracts)
+			local checks = contracts.Events.NearMiss.ServerChecks
+			expect(table.find(checks, "Config.NEAR_MISS_KINDS[Kind]=true") ~= nil).to.equal(true)
+			expect(table.find(checks, "carril mas cercano en X; empate menor indice") ~= nil).to.equal(true)
+		end)
+
 		it("publica ocho eventos y contratos de ciclo de vida sin sistemas activos", function()
 			local module = script.Parent.Parent.Source:FindFirstChild("Contracts")
 			expect(module ~= nil).to.equal(true)

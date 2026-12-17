@@ -55,6 +55,24 @@ return function()
 			expect(config.OBSTACLES_STATIC).to.equal(true)
 		end)
 
+		it("solo habilita casi-choque para los Kind alcanzables centrados en carril contiguo", function()
+			expect(type(config.NEAR_MISS_KINDS)).to.equal("table")
+			local widths = { Car = config.CAR_WIDTH, Truck = config.TRUCK_WIDTH, Pedestrian = config.PEDESTRIAN_WIDTH }
+			local expectedClearance = { Car = 5, Truck = 4, Pedestrian = 8 }
+			local carHalfWidth = (config.CAR_WIDTH - 2 * config.HITBOX_INSET) / 2
+			for kind, width in widths do
+				local obstacleHalfWidth = (width - 2 * config.HITBOX_INSET) / 2
+				for lane = 1, config.LANE_COUNT - 1 do
+					local clearance = math.abs(config.LANE_X[lane] - config.LANE_X[lane + 1])
+						- carHalfWidth
+						- obstacleHalfWidth
+					expect(clearance).to.equal(expectedClearance[kind])
+					expect(config.NEAR_MISS_KINDS[kind]).to.equal(clearance < config.NEAR_MISS_DISTANCE)
+				end
+			end
+			expect(table.isfrozen(config.NEAR_MISS_KINDS)).to.equal(true)
+		end)
+
 		it("mantiene una ventana de carretera coherente", function()
 			expect(config.SEGMENT_LENGTH).to.equal(120)
 			expect(config.SPAWN_AHEAD > config.SEGMENT_LENGTH).to.equal(true)
