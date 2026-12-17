@@ -1,13 +1,15 @@
+local Config = require(script.Parent.Parent.Source.Config)
 local ObstaclePatterns = require(script.Parent.Parent.Source.ObstaclePatterns)
 
--- Valores de mentira hasta que existan DOO-27 (medidas), DOO-29 (cambio de carril) y DOO-35 (dificultad).
-local LENGTHS = { Car = 14, Truck = 30 }
-local LANES = 3
-local START_LANE = 2
-local CAR_LENGTH = 14
+local LENGTHS = { Car = Config.CAR_LENGTH, Truck = Config.TRUCK_LENGTH }
+local LANES = Config.LANE_COUNT
+local START_LANE = Config.LANE_START
+local CAR_LENGTH = Config.CAR_LENGTH
+-- Tiempos de mentira, en segundos: el contrato aún no fija cuánto tarda el cambio de carril (DOO-29).
 local LANE_CHANGE_TIME = 0.4
 local REACTION_TIME = 0.5
-local SPEEDS = { 60, 90, 120 }
+local RELAX_TIME = 1.5
+local SPEEDS = { Config.INITIAL_SPEED, 90, Config.MAX_SPEED }
 local DENSITIES = { 0, 0.25, 0.5, 0.75, 1 }
 local ROWS = 1000 -- por cada combinación de velocidad y densidad
 local EPSILON = 1e-6
@@ -29,6 +31,7 @@ local function newPatterns(seed, changes)
 		carLength = CAR_LENGTH,
 		laneChangeTime = LANE_CHANGE_TIME,
 		reactionTime = REACTION_TIME,
+		relaxTime = RELAX_TIME,
 		random = newRandom(seed or 1),
 	}
 	for key, value in changes or {} do
@@ -112,7 +115,8 @@ return function()
 
 		it("5000 filas con la dificultad subiendo durante la partida", function()
 			local trap = findTrap(newPatterns(3), 5000, function(index)
-				return 60 + 60 * index / 5000, index / 5000
+				local progress = index / 5000
+				return Config.INITIAL_SPEED + (Config.MAX_SPEED - Config.INITIAL_SPEED) * progress, progress
 			end)
 			expect(trap).to.equal(nil)
 		end)
@@ -136,6 +140,16 @@ return function()
 				expect(gap < lastGap).to.equal(true)
 				expect(obstacles > lastObstacles).to.equal(true)
 				lastGap, lastObstacles = gap, obstacles
+			end
+		end)
+
+		it("el tiempo de más separa las filas fáciles y no las más difíciles", function()
+			for _, density in { 0, 0.5, 1 } do
+				local tight, loose = newPatterns(5, { relaxTime = 1 }), newPatterns(5, { relaxTime = 3 })
+				for _ = 1, 50 do
+					local extra = loose.next(100, density).gap - tight.next(100, density).gap
+					expect(extra).to.be.near(100 * 2 * (1 - density), EPSILON)
+				end
 			end
 		end)
 

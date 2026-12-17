@@ -10,6 +10,7 @@ export type Settings = {
 	carLength: number, -- largo del coche del jugador
 	laneChangeTime: number, -- segundos que tarda en cambiar un carril
 	reactionTime: number, -- segundos para ver la fila y decidir
+	relaxTime: number, -- segundos de más entre filas con densidad 0; con densidad 1 no sobra nada
 	random: () -> number, -- azar en [0, 1)
 }
 -- gap: studs entre el centro de la fila anterior y el de esta. En la primera, desde el centro del coche.
@@ -20,8 +21,6 @@ export type Patterns = {
 }
 
 local ObstaclePatterns = {}
-
-local RELAX_TIME = 1.5 -- segundos de más entre filas con densidad 0; con densidad 1 no sobra nada
 
 -- Cambios de carril que hacen falta en el peor caso para ir de un carril libre de `from` al más cercano de `to`.
 local function worstChanges(from: { number }, to: { number }): number
@@ -80,7 +79,7 @@ function ObstaclePatterns.new(settings: Settings): Patterns
 
 		local time = settings.reactionTime
 			+ worstChanges(free, nextFree) * settings.laneChangeTime
-			+ (1 - density) * RELAX_TIME
+			+ (1 - density) * settings.relaxTime
 		local gap = longest / 2 + nextLongest / 2 + settings.carLength + speed * time
 
 		free, longest = nextFree, nextLongest
