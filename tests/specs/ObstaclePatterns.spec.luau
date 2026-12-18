@@ -61,7 +61,8 @@ local function changesInTime(gap, previousLongest, longest, speed)
 end
 
 -- Recorre filas y devuelve el primer problema, o nil si desde cualquier carril libre siempre hay salida.
-local function findTrap(patterns, rows, difficultyAt)
+-- arrivalSpeed(row): velocidad real del coche al llegar a la fila, si no es la misma que recibe el generador.
+local function findTrap(patterns, rows, difficultyAt, arrivalSpeed)
 	local free, longest = { [START_LANE] = true }, 0
 	for index = 1, rows do
 		local speed, density = difficultyAt(index)
@@ -72,7 +73,7 @@ local function findTrap(patterns, rows, difficultyAt)
 		elseif next(nextFree) == nil then
 			return `fila {index}: bloquea los {LANES} carriles`
 		end
-		local changes = changesInTime(row.gap, longest, nextLongest, speed)
+		local changes = changesInTime(row.gap, longest, nextLongest, if arrivalSpeed then arrivalSpeed(row) else speed)
 		for lane in free do
 			local nearest = math.huge
 			for target in nextFree do
@@ -119,6 +120,25 @@ return function()
 				return Config.INITIAL_SPEED + (Config.MAX_SPEED - Config.INITIAL_SPEED) * progress, progress
 			end)
 			expect(trap).to.equal(nil)
+		end)
+
+		it("hay salida aunque el coche acelere entre una fila y la siguiente", function()
+			-- El generador recibe la velocidad en la fila anterior; el coche llega a la siguiente más rápido.
+			for _, ramp in { Config.SPEED_RAMP_DISTANCE, 1000 } do
+				local gain = (Config.MAX_SPEED - Config.INITIAL_SPEED) / ramp
+				local function speedAt(z)
+					return math.min(Config.INITIAL_SPEED + gain * z, Config.MAX_SPEED)
+				end
+				local z = 0
+				local patterns = newPatterns(11, { speedGain = gain, maxSpeed = Config.MAX_SPEED })
+				local trap = findTrap(patterns, 2000, function()
+					return speedAt(z), 1
+				end, function(row)
+					z += row.gap
+					return speedAt(z)
+				end)
+				expect(trap).to.equal(nil)
+			end
 		end)
 
 		it("si cambiar de carril tarda más, deja más distancia", function()
@@ -225,6 +245,20 @@ return function()
 		it("rechaza una velocidad que no sea positiva", function()
 			expect(function()
 				newPatterns().next(0, 0.5)
+			end).to.throw()
+		end)
+
+		it("rechaza velocidades y densidades que no sean números finitos", function()
+			for _, case in { { 0 / 0, 0.5 }, { math.huge, 0.5 }, { 90, 0 / 0 }, { 90, math.huge }, { 90, -math.huge } } do
+				expect(function()
+					newPatterns().next(case[1], case[2])
+				end).to.throw()
+			end
+		end)
+
+		it("rechaza una aceleración con la que la distancia no tendría fin", function()
+			expect(function()
+				newPatterns(1, { speedGain = 5 }).next(90, 0.5)
 			end).to.throw()
 		end)
 	end)

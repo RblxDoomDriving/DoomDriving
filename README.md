@@ -210,7 +210,7 @@ la interfaz ni que las imágenes carguen: eso se comprueba en Studio.
 
 La suite `ObstaclePatterns` genera 20 000 filas de obstáculos con distintas velocidades y
 dificultades y comprueba que siempre se puede pasar: ninguna fila bloquea los 3 carriles y
-da tiempo a cambiar de carril. El tiempo de cambio y el de reacción son de mentira hasta
+da tiempo a cambiar de carril, también si el coche acelera entre una fila y la siguiente. El tiempo de cambio y el de reacción son de mentira hasta
 que se midan en Studio. El generador todavía no está conectado a la partida.
 
 El ciclo TDD es: escribir un caso que falle, ejecutar `lune run tests/unit`,

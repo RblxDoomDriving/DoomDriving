@@ -12,11 +12,15 @@ export type Settings = {
 	reactionTime: number, -- segundos para ver la fila y decidir
 	relaxTime: number, -- segundos de más entre filas con densidad 0; con densidad 1 no sobra nada
 	random: () -> number, -- azar en [0, 1)
+	speedGain: number?, -- studs/s que gana el coche por stud recorrido mientras acelera; sin él, 0
+	maxSpeed: number?, -- tope de velocidad en studs/s; sin él, no hay tope
 }
 -- gap: studs entre el centro de la fila anterior y el de esta. En la primera, desde el centro del coche.
 export type Row = { gap: number, obstacles: { { kind: string, lane: number } } }
 export type Patterns = {
-	-- speed: la del coche al llegar a la fila, en studs/s. density: de 0 (fácil) a 1 (difícil).
+	-- speed: la del coche al pasar por la fila anterior (en la primera, la que lleva ahora), en studs/s.
+	-- Si el coche acelera, hay que dar speedGain: la distancia se calcula con la velocidad a la que llegará.
+	-- density: de 0 (fácil) a 1 (difícil).
 	next: (speed: number, density: number) -> Row,
 }
 
@@ -40,6 +44,9 @@ function ObstaclePatterns.new(settings: Settings): Patterns
 	assert(laneCount >= 2, "Con menos de 2 carriles no puede haber salida")
 	assert(settings.startLane >= 1 and settings.startLane <= laneCount, "El carril de salida no existe")
 
+	local speedGain, maxSpeed = settings.speedGain or 0, settings.maxSpeed or math.huge
+	assert(speedGain >= 0 and speedGain < math.huge, "La aceleración por stud debe ser finita y no negativa")
+
 	local kinds: { string } = {}
 	for kind in settings.lengths do
 		table.insert(kinds, kind)
@@ -53,7 +60,8 @@ function ObstaclePatterns.new(settings: Settings): Patterns
 	local patterns = {}
 
 	function patterns.next(speed: number, density: number): Row
-		assert(speed > 0, "La velocidad debe ser positiva")
+		assert(speed > 0 and speed < math.huge, "La velocidad debe ser positiva y finita")
+		assert(density == density and math.abs(density) < math.huge, "La densidad debe ser un número finito")
 		density = math.clamp(density, 0, 1)
 
 		-- Siempre hay al menos un obstáculo y al menos un carril libre.
@@ -80,7 +88,13 @@ function ObstaclePatterns.new(settings: Settings): Patterns
 		local time = settings.reactionTime
 			+ worstChanges(free, nextFree) * settings.laneChangeTime
 			+ (1 - density) * settings.relaxTime
-		local gap = longest / 2 + nextLongest / 2 + settings.carLength + speed * time
+		local lengths = longest / 2 + nextLongest / 2 + settings.carLength
+		-- El coche llega más rápido de lo que va ahora: llegada = speed + speedGain * gap, y gap = lengths + llegada * time.
+		assert(speedGain * time < 1, "Con esa aceleración la distancia entre filas no tendría fin")
+		local gap = (lengths + speed * time) / (1 - speedGain * time)
+		if speed + speedGain * gap > maxSpeed then
+			gap = lengths + math.max(speed, maxSpeed) * time
+		end
 
 		free, longest = nextFree, nextLongest
 		return { gap = gap, obstacles = obstacles }
