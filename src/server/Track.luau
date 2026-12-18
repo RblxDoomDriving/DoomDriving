@@ -90,6 +90,7 @@ function Track.build(): Folder
 	for _, z in CHECKPOINTS do
 		table.insert(clear, { from = z - Config.CAR_LENGTH, to = z + Config.CAR_LENGTH, lane = Config.LANE_START })
 	end
+	Obstacles.destroy() -- si la pista se reconstruye, fuera los de antes
 	Obstacles.init()
 	for _, o in
 		TrackLayout.obstacles({

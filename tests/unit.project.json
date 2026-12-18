@@ -29,6 +29,9 @@
         "ObstaclePool": {
           "$path": "../src/server/ObstaclePool.luau"
         },
+        "ObstacleField": {
+          "$path": "../src/server/ObstacleField.luau"
+        },
         "TrackLayout": {
           "$path": "../src/server/TrackLayout.luau"
         }

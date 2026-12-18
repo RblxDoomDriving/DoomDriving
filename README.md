@@ -146,14 +146,14 @@ análisis estático de tipos ni pruebas de jugabilidad.
 ### Obstáculos
 
 `src/server/Obstacles.luau` crea coches y camiones provisionales en un carril y los
-recicla al quedar atrás. Las medidas salen de `Config`. La lógica está en `src/server/ObstaclePool.luau`. Al dar a
+puede reciclar al quedar atrás (con `update`, que el juego aún no llama). Las medidas salen de `Config`. La lógica está en `src/server/ObstaclePool.luau` y su ciclo de vida en `src/server/ObstacleField.luau`. Al dar a
 Play ya salen en la pista provisional: `Track` los coloca donde dice `src/server/TrackLayout.luau`.
 
 | Función | Qué hace |
 |---|---|
 | `init()` | Crea `Workspace.World.Obstacles` |
 | `spawn(kind, lane, z, segmentId)` | Coloca un `"Car"` o `"Truck"` en el carril 1, 2 o 3 de un tramo |
-| `update(playerZ)` | Recicla los que quedaron atrás de esa distancia |
+| `update(playerZ)` | Recicla los que quedaron atrás de esa distancia. Todavía no lo llama el juego: lo hará la carretera infinita |
 | `destroy()` | Lo quita todo |
 
 Cada obstáculo es una `Part` con la etiqueta `Obstacle` y los atributos `Kind`, `Lane`,
@@ -166,6 +166,15 @@ local O = require(game.ServerScriptService.Server.Obstacles) O.init() for i = 1,
 
 Después, `O.update(300)` simula que el jugador va por Z = 300 (en la misma línea, porque
 `O` no se conserva entre comandos).
+
+Prueba manual en Studio, porque TestEZ no simula física ni servicios:
+
+1. Dale a Play: salen carros y camiones en los carriles, dentro de `Workspace.World.Obstacles`.
+2. Choca contra uno: el carro se para contra su caja invisible.
+3. Cáete o vuélcate después de un checkpoint: reapareces en el carril central sin nada encima.
+4. Salta la rampa a más de 90 studs/s: llegas al otro lado.
+5. En el servidor, borra `Workspace.Track` y ejecuta `require(game.ServerScriptService.Server.Track).build()`:
+   no quedan obstáculos repetidos.
 
 ## TDD con TestEZ
 
@@ -186,6 +195,9 @@ continuación con un reloj reiniciado por el llamador. No prueba el respawn real
 
 La suite `ObstaclePool` cubre los obstáculos: etiqueta y atributos, tamaño, que ninguna
 pieza se salga de su carril, y el reciclado con una distancia simulada. No prueba choques.
+
+La suite `ObstacleField` cubre el ciclo de vida: `init` y `destroy` repetidos, volver a empezar,
+reutilizar la carpeta que ya exista y que ningún `ObstacleId` se repita en el mismo mundo.
 
 La suite `TrackLayout` cubre dónde van los carros y camiones de la pista provisional: que
 siempre quede un carril libre, que no tapen la rampa ni el carril donde se reaparece, y que
