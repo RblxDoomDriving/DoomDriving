@@ -146,8 +146,8 @@ análisis estático de tipos ni pruebas de jugabilidad.
 ### Obstáculos
 
 `src/server/Obstacles.luau` crea coches y camiones provisionales en un carril y los
-recicla al quedar atrás. Las medidas salen de `Config`. La lógica está en `src/server/ObstaclePool.luau`. Todavía no se
-carga desde `init.server.luau`: los bloques naranjas de la pista siguen en `Track`.
+recicla al quedar atrás. Las medidas salen de `Config`. La lógica está en `src/server/ObstaclePool.luau`. Al dar a
+Play ya salen en la pista provisional: `Track` los coloca donde dice `src/server/TrackLayout.luau`.
 
 | Función | Qué hace |
 |---|---|
@@ -158,7 +158,7 @@ carga desde `init.server.luau`: los bloques naranjas de la pista siguen en `Trac
 
 Cada obstáculo es una `Part` con la etiqueta `Obstacle` y los atributos `Kind`, `Lane`,
 `ObstacleId` y `SegmentId` de [`docs/contratos.md`](docs/contratos.md).
-Para verlos en Studio, pega esto en la barra de comandos:
+Para colocar otros a mano en Studio, pega esto en la barra de comandos:
 
 ```lua
 local O = require(game.ServerScriptService.Server.Obstacles) O.init() for i = 1, 9 do O.spawn(if i % 2 == 0 then "Truck" else "Car", i % 3 + 1, i * 45, "prueba") end
@@ -186,6 +186,10 @@ continuación con un reloj reiniciado por el llamador. No prueba el respawn real
 
 La suite `ObstaclePool` cubre los obstáculos: etiqueta y atributos, tamaño, que ninguna
 pieza se salga de su carril, y el reciclado con una distancia simulada. No prueba choques.
+
+La suite `TrackLayout` cubre dónde van los carros y camiones de la pista provisional: que
+siempre quede un carril libre, que no tapen la rampa ni el carril donde se reaparece, y que
+haya sitio para cambiar de carril entre filas.
 
 Las suites `PhoneRules` y `UIIcons` cubren el móvil: qué icono, color y contador enseña
 el corazón con y sin like, la animación a 15 fps con el móvil bajado, la vuelta del feed

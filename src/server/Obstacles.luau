@@ -1,7 +1,6 @@
 --!strict
 -- Obstáculos de la carretera: conecta ObstaclePool con Config y con Workspace.World.
--- Quién aparece y cuándo lo decide quien llama a spawn. Todavía no se carga desde init.server.luau:
--- los bloques de la pista provisional siguen en Track.
+-- Quién aparece y cuándo lo decide quien llama a spawn. Por ahora lo usa Track para la pista provisional.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
