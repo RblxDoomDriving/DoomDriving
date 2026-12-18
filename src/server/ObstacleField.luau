@@ -80,10 +80,12 @@ function ObstacleField.new(getWorld: () -> Instance, settings: Settings): Field
 				pool.destroy()
 				pool = nil
 			end
-			if folder then
-				folder:Destroy()
-				folder = nil
+			-- También la carpeta que dejó otra copia del módulo: si no, al reconstruir la pista quedarían repetidos.
+			local current = folder or getWorld():FindFirstChild(FOLDER)
+			if current then
+				current:Destroy()
 			end
+			folder = nil
 		end,
 	}
 end

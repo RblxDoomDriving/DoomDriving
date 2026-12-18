@@ -18,7 +18,7 @@ export type Placement = { kind: string, lane: number, z: number }
 local TrackLayout = {}
 
 -- Rampa de la pista provisional y hueco que se salta con ella, en studs.
-TrackLayout.RAMP = table.freeze({ height = 6, length = 40, gap = 25 })
+TrackLayout.RAMP = table.freeze({ height = 6, length = 40, gap = 20 })
 
 -- Studs que avanza el centro del carro desde que deja la rampa hasta que vuelve a la altura de la carretera.
 -- Tiro parabólico sin rozamiento: en Studio llega algo menos.

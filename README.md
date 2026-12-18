@@ -146,14 +146,14 @@ análisis estático de tipos ni pruebas de jugabilidad.
 ### Obstáculos
 
 `src/server/Obstacles.luau` crea coches y camiones provisionales en un carril y los
-recicla al quedar atrás. Las medidas salen de `Config`. La lógica está en `src/server/ObstaclePool.luau` y su ciclo de vida en `src/server/ObstacleField.luau`. Al dar a
+puede reciclar al quedar atrás (con `update`, que el juego aún no llama). Las medidas salen de `Config`. La lógica está en `src/server/ObstaclePool.luau` y su ciclo de vida en `src/server/ObstacleField.luau`. Al dar a
 Play ya salen en la pista provisional: `Track` los coloca donde dice `src/server/TrackLayout.luau`.
 
 | Función | Qué hace |
 |---|---|
 | `init()` | Crea `Workspace.World.Obstacles` |
 | `spawn(kind, lane, z, segmentId)` | Coloca un `"Car"` o `"Truck"` en el carril 1, 2 o 3 de un tramo |
-| `update(playerZ)` | Recicla los que quedaron atrás de esa distancia |
+| `update(playerZ)` | Recicla los que quedaron atrás de esa distancia. Todavía no lo llama el juego: lo hará la carretera infinita |
 | `destroy()` | Lo quita todo |
 
 Cada obstáculo es una `Part` con la etiqueta `Obstacle` y los atributos `Kind`, `Lane`,

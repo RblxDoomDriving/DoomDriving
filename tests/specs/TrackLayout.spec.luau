@@ -134,7 +134,7 @@ return function()
 			local ramp = TrackLayout.RAMP
 			-- A tres cuartos de la velocidad máxima el carro entero pasa el hueco: el centro llega medio carro más allá.
 			local reach = TrackLayout.jumpReach(0.75 * Config.MAX_SPEED, ramp.height, ramp.length, 196.2)
-			expect(reach >= ramp.gap + Config.CAR_LENGTH / 4).to.equal(true)
+			expect(reach >= ramp.gap + Config.CAR_LENGTH / 2).to.equal(true)
 		end)
 
 		it("deja sitio para cambiar de carril entre dos filas sin carril libre en común", function()
