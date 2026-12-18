@@ -38,6 +38,12 @@ return function()
 			end
 		end)
 
+		it("con una distancia que no es un número usa los valores iniciales", function()
+			local speed, density = Difficulty.at(0 / 0, CURVE)
+			expect(speed).to.equal(50)
+			expect(density).to.equal(0.1)
+		end)
+
 		it("por detrás de la salida usa los valores iniciales", function()
 			local speed, density = Difficulty.at(-200, CURVE)
 			expect(speed).to.equal(50)

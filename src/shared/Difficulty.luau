@@ -14,11 +14,15 @@ local Difficulty = {}
 
 -- Sube en línea recta de `from` a `to` y se queda en `to` al llegar a `length`.
 local function ramp(distance: number, from: number, to: number, length: number): number
+	-- Por detrás de la salida, o si la distancia no es un número (NaN no es igual a sí mismo): valores iniciales.
+	if distance ~= distance or distance <= 0 then
+		return from
+	end
 	-- El tope se devuelve tal cual: con decimales, la suma de abajo puede no llegar o pasarse por un pelo.
 	if distance >= length then
 		return to
 	end
-	return math.min(from + (to - from) * math.max(distance / length, 0), to)
+	return math.min(from + (to - from) * (distance / length), to)
 end
 
 -- distance: avance total de la partida en studs, no la Z local del coche (docs/contratos.md).
