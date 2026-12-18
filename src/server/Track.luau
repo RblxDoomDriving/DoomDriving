@@ -9,10 +9,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Constants = require(script.Parent.Constants)
+local Obstacles = require(script.Parent.Obstacles)
+local TrackLayout = require(script.Parent.TrackLayout)
 
 local Track = {}
 
 local WIDTH = Config.ROAD_WIDTH
+local RAMP = TrackLayout.RAMP
+local RAMP_END = 700 -- Z donde acaba la rampa y empieza el hueco
+local CHECKPOINTS = { 200, 400, 600, 850, 1000, 1180 } -- el último es la meta
 
 local function block(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3): Part
 	local p = Instance.new("Part")
@@ -43,7 +48,7 @@ function Track.build(): Folder
 
 	-- Carretera en dos tramos; el hueco entre ellos se salta con la rampa.
 	-- Superficie en Config.ROAD_Y, algo por encima del suelo para que no parpadee (z-fighting).
-	for _, seg in { { from = -20, to = 700 }, { from = 750, to = 1200 } } do
+	for _, seg in { { from = -20, to = RAMP_END }, { from = RAMP_END + RAMP.gap, to = 1200 } } do
 		local length = seg.to - seg.from
 		local z = (seg.from + seg.to) / 2
 		local road = block(
@@ -72,24 +77,37 @@ function Track.build(): Folder
 	local ramp = Instance.new("WedgePart")
 	ramp.Name = "Ramp"
 	ramp.Anchored = true
-	ramp.Size = Vector3.new(WIDTH, 6, 40)
-	ramp.CFrame = CFrame.new(0, 3, 680)
+	ramp.Size = Vector3.new(WIDTH, RAMP.height, RAMP.length)
+	ramp.CFrame = CFrame.new(0, RAMP.height / 2, RAMP_END - RAMP.length / 2)
 	ramp.Color = Color3.fromRGB(240, 200, 40)
 	ramp.Parent = folder
 
-	-- Obstáculos en los carriles, misma pista siempre (semilla fija). Desde Z=900, dos por fila.
+	-- Carros y camiones en los carriles, misma pista siempre (semilla fija). Desde Z=900, dos por fila.
+	-- Quedan libres la carrerilla, la rampa y su aterrizaje, y el carril central junto a cada checkpoint,
+	-- donde se reaparece.
 	local rng = Random.new(Constants.Track.OBSTACLE_SEED)
-	for z = 80, 1150, 45 do
-		if z > 620 and z < 790 then
-			continue -- rampa y aterrizaje libres
-		end
-		-- Misma tirada que antes de numerar los carriles (-1, 0 o 1 desde el central): la pista no cambia.
-		local lane = Config.LANE_START - rng:NextInteger(-1, 1)
-		local lanes = if z > 900 then { lane, (lane - 2) % Config.LANE_COUNT + 1 } else { lane }
-		for _, l in lanes do
-			local at = CFrame.new(Config.LANE_X[l], 3, z)
-			block(folder, "Obstacle", Vector3.new(8, 6, 4), at, Color3.fromRGB(255, 120, 0))
-		end
+	local clear: { TrackLayout.Zone } = { { from = 610, to = 830 } }
+	for _, z in CHECKPOINTS do
+		table.insert(clear, { from = z - Config.CAR_LENGTH, to = z + Config.CAR_LENGTH, lane = Config.LANE_START })
+	end
+	Obstacles.destroy() -- si la pista se reconstruye, fuera los de antes
+	Obstacles.init()
+	for _, o in
+		TrackLayout.obstacles({
+			random = function()
+				return rng:NextNumber()
+			end,
+			laneCount = Config.LANE_COUNT,
+			startLane = Config.LANE_START,
+			lengths = { Car = Config.CAR_LENGTH, Truck = Config.TRUCK_LENGTH },
+			from = 80,
+			to = 1150,
+			step = 45,
+			doubleFrom = 900,
+			clear = clear,
+		})
+	do
+		Obstacles.spawn(o.kind, o.lane, o.z, "pista")
 	end
 
 	local spawnPart =
@@ -97,9 +115,8 @@ function Track.build(): Folder
 	spawnPart.Transparency = 1
 	spawnPart.CanCollide = false
 
-	local positions = { 200, 400, 600, 850, 1000, 1180 }
-	for i, z in positions do
-		local isFinish = i == #positions
+	for i, z in CHECKPOINTS do
+		local isFinish = i == #CHECKPOINTS
 		local cp = block(
 			folder,
 			if isFinish then "Finish" else `Checkpoint{i}`,
