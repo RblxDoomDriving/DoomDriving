@@ -146,7 +146,7 @@ análisis estático de tipos ni pruebas de jugabilidad.
 ### Obstáculos
 
 `src/server/Obstacles.luau` crea coches y camiones provisionales en un carril y los
-recicla al quedar atrás. Las medidas salen de `Config`. La lógica está en `src/server/ObstaclePool.luau`. Al dar a
+recicla al quedar atrás. Las medidas salen de `Config`. La lógica está en `src/server/ObstaclePool.luau` y su ciclo de vida en `src/server/ObstacleField.luau`. Al dar a
 Play ya salen en la pista provisional: `Track` los coloca donde dice `src/server/TrackLayout.luau`.
 
 | Función | Qué hace |
@@ -167,6 +167,15 @@ local O = require(game.ServerScriptService.Server.Obstacles) O.init() for i = 1,
 Después, `O.update(300)` simula que el jugador va por Z = 300 (en la misma línea, porque
 `O` no se conserva entre comandos).
 
+Prueba manual en Studio, porque TestEZ no simula física ni servicios:
+
+1. Dale a Play: salen carros y camiones en los carriles, dentro de `Workspace.World.Obstacles`.
+2. Choca contra uno: el carro se para contra su caja invisible.
+3. Cáete o vuélcate después de un checkpoint: reapareces en el carril central sin nada encima.
+4. Salta la rampa a más de 90 studs/s: llegas al otro lado.
+5. En el servidor, borra `Workspace.Track` y ejecuta `require(game.ServerScriptService.Server.Track).build()`:
+   no quedan obstáculos repetidos.
+
 ## TDD con TestEZ
 
 Las pruebas unitarias usan **TestEZ**, con una copia versionada y fijada en
@@ -186,6 +195,9 @@ continuación con un reloj reiniciado por el llamador. No prueba el respawn real
 
 La suite `ObstaclePool` cubre los obstáculos: etiqueta y atributos, tamaño, que ninguna
 pieza se salga de su carril, y el reciclado con una distancia simulada. No prueba choques.
+
+La suite `ObstacleField` cubre el ciclo de vida: `init` y `destroy` repetidos, volver a empezar,
+reutilizar la carpeta que ya exista y que ningún `ObstacleId` se repita en el mismo mundo.
 
 La suite `TrackLayout` cubre dónde van los carros y camiones de la pista provisional: que
 siempre quede un carril libre, que no tapen la rampa ni el carril donde se reaparece, y que

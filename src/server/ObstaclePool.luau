@@ -10,6 +10,7 @@ export type Settings = {
 	roadY: number, -- altura de la superficie
 	recycleBehind: number, -- studs por detrás del jugador a partir de los que se recicla
 	parent: Instance,
+	nextId: (() -> number)?, -- número del siguiente ObstacleId; sin él se usa el contador de este módulo
 }
 export type Pool = {
 	spawn: (kind: string, lane: number, z: number, segmentId: string) -> Part,
@@ -25,6 +26,10 @@ local ObstaclePool = {}
 
 -- Identidades entregadas en este servidor: no se repiten ni al reciclar ni al crear otro pool.
 local lastId = 0
+local function nextLocalId(): number
+	lastId += 1
+	return lastId
+end
 
 local BLACK = Color3.fromRGB(25, 25, 25)
 local GLASS = Color3.fromRGB(20, 26, 40)
@@ -153,9 +158,9 @@ function ObstaclePool.new(settings: Settings): Pool
 		for _, piece in obstacle.pieces do
 			piece.part.CFrame = at * piece.offset
 		end
-		lastId += 1
+		local id = if settings.nextId then settings.nextId() else nextLocalId()
 		root:SetAttribute("Lane", lane)
-		root:SetAttribute("ObstacleId", `obstacle-{lastId}`)
+		root:SetAttribute("ObstacleId", `obstacle-{id}`)
 		root:SetAttribute("SegmentId", segmentId)
 		root:AddTag("Obstacle")
 		root.Parent = settings.parent

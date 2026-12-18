@@ -112,6 +112,25 @@ return function()
 			expect(#parent:GetChildren()).to.equal(0)
 		end)
 
+		it("numera los ObstacleId con el contador que recibe", function()
+			local parent = Instance.new("Folder")
+			local count = 40
+			local pool = ObstaclePool.new({
+				sizes = SIZES,
+				laneX = LANE_X,
+				laneWidth = LANE_WIDTH,
+				roadY = ROAD_Y,
+				recycleBehind = RECYCLE_BEHIND,
+				parent = parent,
+				nextId = function()
+					count += 1
+					return count
+				end,
+			})
+			expect(pool.spawn("Car", 1, 100, SEGMENT):GetAttribute("ObstacleId")).to.equal("obstacle-41")
+			expect(pool.spawn("Car", 1, 200, SEGMENT):GetAttribute("ObstacleId")).to.equal("obstacle-42")
+		end)
+
 		it("da un ObstacleId distinto a cada uno, también entre pools", function()
 			local seen = {}
 			for _ = 1, 2 do

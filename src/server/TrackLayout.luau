@@ -10,7 +10,7 @@ export type Settings = {
 	from: number, -- Z de la primera fila
 	to: number, -- Z máxima
 	step: number, -- studs entre filas
-	doubleFrom: number, -- a partir de esta Z hay dos obstáculos por fila
+	doubleFrom: number, -- a partir de esta Z hay dos obstáculos por fila (con tres carriles o más)
 	clear: { Zone }, -- zonas que deben quedar libres: rampa, puntos de reaparición
 }
 export type Placement = { kind: string, lane: number, z: number }
@@ -55,8 +55,11 @@ end
 function TrackLayout.obstacles(settings: Settings): { Placement }
 	local rows: { { z: number, lanes: { number } } } = {}
 	for z = settings.from, settings.to, settings.step do
-		local lane = settings.startLane + math.floor(settings.random() * 3) - 1
-		local lanes = if z > settings.doubleFrom then { lane, lane % settings.laneCount + 1 } else { lane }
+		-- Un carril al azar entre el de salida y sus vecinos, sin salirse de la carretera.
+		local lane = math.clamp(settings.startLane + math.floor(settings.random() * 3) - 1, 1, settings.laneCount)
+		local lanes = if z > settings.doubleFrom and settings.laneCount > 2
+			then { lane, lane % settings.laneCount + 1 }
+			else { lane }
 		table.insert(rows, { z = z, lanes = lanes })
 	end
 

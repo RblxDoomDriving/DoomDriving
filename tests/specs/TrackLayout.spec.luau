@@ -7,7 +7,7 @@ local START_LANE = 2
 local RAMP = { from = 650, to = 790 }
 local CHECKPOINTS = { 200, 400, 600, 850, 1000 }
 
-local function layout(seed)
+local function layout(seed, laneCount, startLane)
 	local clear = { RAMP }
 	for _, z in CHECKPOINTS do
 		table.insert(clear, { from = z - CAR_LENGTH, to = z + CAR_LENGTH, lane = START_LANE })
@@ -18,8 +18,8 @@ local function layout(seed)
 			state = (state * 16807) % 2147483647
 			return state / 2147483647
 		end,
-		laneCount = LANE_COUNT,
-		startLane = START_LANE,
+		laneCount = laneCount or LANE_COUNT,
+		startLane = startLane or START_LANE,
 		lengths = LENGTHS,
 		from = 80,
 		to = 1150,
@@ -99,6 +99,22 @@ return function()
 						for _, z in CHECKPOINTS do
 							expect(touches(o, { from = z - CAR_LENGTH, to = z + CAR_LENGTH })).to.equal(false)
 						end
+					end
+				end
+			end
+		end)
+
+		it("no se sale de los carriles con otra salida u otro número de carriles", function()
+			for _, case in { { 3, 1 }, { 3, 3 }, { 5, 5 }, { 2, 1 } } do
+				local laneCount, startLane = case[1], case[2]
+				for seed = 1, 20 do
+					local obstacles = layout(seed, laneCount, startLane)
+					expect(#obstacles > 0).to.equal(true)
+					for _, row in rowsOf(obstacles) do
+						expect(row.count < laneCount).to.equal(true)
+					end
+					for _, o in obstacles do
+						expect(o.lane >= 1 and o.lane <= laneCount).to.equal(true)
 					end
 				end
 			end
