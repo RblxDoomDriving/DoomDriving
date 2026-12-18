@@ -52,15 +52,63 @@ local function sharesFreeLane(settings: Settings, a: { number }, b: { number }?)
 	return false
 end
 
+-- ¿Se llega a `lane` con un cambio de carril como mucho desde cualquier carril libre de la fila anterior?
+local function reachable(settings: Settings, before: { number }?, lane: number): boolean
+	if not before then
+		return true
+	end
+	for from = 1, settings.laneCount do
+		if not table.find(before, from) and math.abs(from - lane) > 1 then
+			return false
+		end
+	end
+	return true
+end
+
+-- Carril que queda libre en una fila de dos obstáculos: el que toca al azar si se llega a él desde la fila
+-- anterior y, si no, el primero al que se llegue.
+local function freeLane(settings: Settings, before: { number }?, wanted: number): number
+	if reachable(settings, before, wanted) then
+		return wanted
+	end
+	for lane = 1, settings.laneCount do
+		if reachable(settings, before, lane) then
+			return lane
+		end
+	end
+	return wanted
+end
+
+-- Los dos carriles más cercanos al libre.
+local function blockedAround(settings: Settings, free: number): { number }
+	local lanes = {}
+	for distance = 1, settings.laneCount do
+		for _, lane in { free - distance, free + distance } do
+			if #lanes < 2 and lane >= 1 and lane <= settings.laneCount then
+				table.insert(lanes, lane)
+			end
+		end
+	end
+	return lanes
+end
+
 function TrackLayout.obstacles(settings: Settings): { Placement }
 	local rows: { { z: number, lanes: { number } } } = {}
+	local free: number? = nil -- carril libre de la fila anterior, si era de dos obstáculos
 	for z = settings.from, settings.to, settings.step do
-		-- Un carril al azar entre el de salida y sus vecinos, sin salirse de la carretera.
-		local lane = math.clamp(settings.startLane + math.floor(settings.random() * 3) - 1, 1, settings.laneCount)
-		local lanes = if z > settings.doubleFrom and settings.laneCount > 2
-			then { lane, lane % settings.laneCount + 1 }
-			else { lane }
-		table.insert(rows, { z = z, lanes = lanes })
+		-- Un carril al azar entre el de referencia y sus vecinos, sin salirse de la carretera.
+		local shift = math.floor(settings.random() * 3) - 1
+		local before = rows[#rows]
+		if z > settings.doubleFrom and settings.laneCount > 2 then
+			-- El carril libre se mueve como mucho un carril de una fila a la siguiente: no hay que cruzar dos.
+			local wanted = math.clamp((free or settings.startLane) + shift, 1, settings.laneCount)
+			local lane = freeLane(settings, before and before.lanes, wanted)
+			free = lane
+			table.insert(rows, { z = z, lanes = blockedAround(settings, lane) })
+		else
+			free = nil
+			table.insert(rows, { z = z, lanes = { math.clamp(settings.startLane + shift, 1, settings.laneCount) } })
+		end
 	end
 
 	local placements: { Placement } = {}

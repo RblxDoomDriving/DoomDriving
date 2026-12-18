@@ -137,6 +137,30 @@ return function()
 			expect(reach >= ramp.gap + Config.CAR_LENGTH / 2).to.equal(true)
 		end)
 
+		it(
+			"desde cualquier carril libre de una fila se llega a uno libre de la siguiente con un solo cambio",
+			function()
+				for seed = 1, 50 do
+					local rows = rowsOf(layout(seed))
+					for i = 2, #rows do
+						local a, b = rows[i - 1], rows[i]
+						for lane = 1, LANE_COUNT do
+							if not a.taken[lane] then
+								local near = not b.taken[lane]
+									or (lane > 1 and not b.taken[lane - 1])
+									or (lane < LANE_COUNT and not b.taken[lane + 1])
+								if not near then
+									error(
+										`semilla {seed}: del carril {lane} en Z {a.z} no se llega a uno libre en Z {b.z}`
+									)
+								end
+							end
+						end
+					end
+				end
+			end
+		)
+
 		it("deja sitio para cambiar de carril entre dos filas sin carril libre en común", function()
 			for seed = 1, 20 do
 				local rows = rowsOf(layout(seed))
