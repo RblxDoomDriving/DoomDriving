@@ -112,7 +112,28 @@ local vehiclesSource = resolve(place, "ServerScriptService.Server.Vehicles").Sou
 check(vehiclesSource:find("Config.CAR_WIDTH", 1, true) ~= nil, "Vehicles debe usar Config.CAR_WIDTH")
 local trackSource = resolve(place, "ServerScriptService.Server.Track").Source
 check(trackSource:find("Config.ROAD_WIDTH", 1, true) ~= nil, "Track debe usar Config.ROAD_WIDTH")
-check(trackSource:find("Config.LANE_X", 1, true) ~= nil, "Track debe colocar los obstáculos con Config.LANE_X")
+check(trackSource:find("TrackLayout.obstacles", 1, true) ~= nil, "Track debe decidir los obstáculos con TrackLayout")
+check(trackSource:find("Obstacles.spawn", 1, true) ~= nil, "Track debe colocar carros y camiones con Obstacles")
+check(trackSource:find('"Obstacle"', 1, true) == nil, "Track no debe crear bloques de obstáculo propios")
+
+-- Los obstáculos usan los carriles y las medidas del contrato.
+local obstaclesSource = resolve(place, "ServerScriptService.Server.Obstacles").Source
+for _, key in
+	{
+		"LANE_X",
+		"LANE_WIDTH",
+		"ROAD_Y",
+		"RECYCLE_BEHIND",
+		"CAR_WIDTH",
+		"CAR_HEIGHT",
+		"CAR_LENGTH",
+		"TRUCK_WIDTH",
+		"TRUCK_HEIGHT",
+		"TRUCK_LENGTH",
+	}
+do
+	check(obstaclesSource:find(`Config.{key}`, 1, true) ~= nil, `Obstacles debe usar Config.{key}`)
+end
 
 for side, sections in constants do
 	for section in sections do
