@@ -17,6 +17,18 @@ export type Placement = { kind: string, lane: number, z: number }
 
 local TrackLayout = {}
 
+-- Rampa de la pista provisional y hueco que se salta con ella, en studs.
+TrackLayout.RAMP = table.freeze({ height = 6, length = 40, gap = 25 })
+
+-- Studs que avanza el centro del carro desde que deja la rampa hasta que vuelve a la altura de la carretera.
+-- Tiro parabólico sin rozamiento: en Studio llega algo menos.
+function TrackLayout.jumpReach(speed: number, height: number, length: number, gravity: number): number
+	local slope = math.sqrt(height * height + length * length)
+	local up, forward = speed * height / slope, speed * length / slope
+	local airTime = (up + math.sqrt(up * up + 2 * gravity * height)) / gravity
+	return forward * airTime
+end
+
 local function fits(settings: Settings, kind: string, lane: number, z: number): boolean
 	local half = settings.lengths[kind] / 2
 	for _, zone in settings.clear do

@@ -104,6 +104,23 @@ return function()
 			end
 		end)
 
+		it("calcula hasta dónde llega el salto de una rampa", function()
+			local TrackLayout = require(Source.TrackLayout)
+			-- Rampa de 6 de alto y 40 de largo a 120 studs/s con la gravedad de Roblox: unos 42 studs.
+			local reach = TrackLayout.jumpReach(120, 6, 40, 196.2)
+			expect(reach > 41 and reach < 43).to.equal(true)
+			expect(TrackLayout.jumpReach(60, 6, 40, 196.2) < reach).to.equal(true)
+		end)
+
+		it("el hueco de la pista se salta sin ir a la velocidad máxima", function()
+			local TrackLayout = require(Source.TrackLayout)
+			local Config = require(Source.Config)
+			local ramp = TrackLayout.RAMP
+			-- A tres cuartos de la velocidad máxima el carro entero pasa el hueco: el centro llega medio carro más allá.
+			local reach = TrackLayout.jumpReach(0.75 * Config.MAX_SPEED, ramp.height, ramp.length, 196.2)
+			expect(reach >= ramp.gap + Config.CAR_LENGTH / 4).to.equal(true)
+		end)
+
 		it("deja sitio para cambiar de carril entre dos filas sin carril libre en común", function()
 			for seed = 1, 20 do
 				local rows = rowsOf(layout(seed))

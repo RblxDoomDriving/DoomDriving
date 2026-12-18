@@ -15,6 +15,8 @@ local TrackLayout = require(script.Parent.TrackLayout)
 local Track = {}
 
 local WIDTH = Config.ROAD_WIDTH
+local RAMP = TrackLayout.RAMP
+local RAMP_END = 700 -- Z donde acaba la rampa y empieza el hueco
 local CHECKPOINTS = { 200, 400, 600, 850, 1000, 1180 } -- el último es la meta
 
 local function block(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3): Part
@@ -46,7 +48,7 @@ function Track.build(): Folder
 
 	-- Carretera en dos tramos; el hueco entre ellos se salta con la rampa.
 	-- Superficie en Config.ROAD_Y, algo por encima del suelo para que no parpadee (z-fighting).
-	for _, seg in { { from = -20, to = 700 }, { from = 750, to = 1200 } } do
+	for _, seg in { { from = -20, to = RAMP_END }, { from = RAMP_END + RAMP.gap, to = 1200 } } do
 		local length = seg.to - seg.from
 		local z = (seg.from + seg.to) / 2
 		local road = block(
@@ -75,15 +77,16 @@ function Track.build(): Folder
 	local ramp = Instance.new("WedgePart")
 	ramp.Name = "Ramp"
 	ramp.Anchored = true
-	ramp.Size = Vector3.new(WIDTH, 6, 40)
-	ramp.CFrame = CFrame.new(0, 3, 680)
+	ramp.Size = Vector3.new(WIDTH, RAMP.height, RAMP.length)
+	ramp.CFrame = CFrame.new(0, RAMP.height / 2, RAMP_END - RAMP.length / 2)
 	ramp.Color = Color3.fromRGB(240, 200, 40)
 	ramp.Parent = folder
 
 	-- Carros y camiones en los carriles, misma pista siempre (semilla fija). Desde Z=900, dos por fila.
-	-- Quedan libres la rampa con su aterrizaje y el carril central junto a cada checkpoint, donde se reaparece.
+	-- Quedan libres la carrerilla, la rampa y su aterrizaje, y el carril central junto a cada checkpoint,
+	-- donde se reaparece.
 	local rng = Random.new(Constants.Track.OBSTACLE_SEED)
-	local clear: { TrackLayout.Zone } = { { from = 650, to = 790 } }
+	local clear: { TrackLayout.Zone } = { { from = 610, to = 830 } }
 	for _, z in CHECKPOINTS do
 		table.insert(clear, { from = z - Config.CAR_LENGTH, to = z + Config.CAR_LENGTH, lane = Config.LANE_START })
 	end
