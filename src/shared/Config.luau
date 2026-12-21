@@ -48,6 +48,11 @@ local Config = {
 	WORLD_RECENTER_DISTANCE = 20000, -- recentrar al superar este Z local, conservando distancia lógica
 	OBSTACLES_STATIC = true,
 
+	-- Densidad de obstáculos según la distancia (src/shared/Difficulty); la velocidad usa SPEED_RAMP_DISTANCE
+	START_DENSITY = 0.2, -- de 0 (fácil) a 1 (difícil)
+	MAX_DENSITY = 0.9, -- por debajo de 1 para que siempre quede un respiro entre filas
+	DENSITY_RAMP_DISTANCE = 15000, -- sigue subiendo tras la velocidad máxima: algo más de 2 minutos sin chocar
+
 	-- Anti-trampas (servidor)
 	SPEED_TOLERANCE = 1.25, -- margen sobre MAX_SPEED antes de devolverte al checkpoint
 	FALL_Y = -50, -- por debajo de esta altura, respawn
