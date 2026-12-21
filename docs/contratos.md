@@ -54,7 +54,8 @@ hacia **+Z**.
 - Escala: 1 stud ≈ 0,28 m.
 - El coche provisional (`src/server/Vehicles.luau`) se construye a partir de `CAR_WIDTH`
   y mide 8 × 4,75 × 14 studs. Cualquier modelo que lo sustituya debe respetar ese ancho.
-- La pista provisional (`src/server/Track.luau`) usa `ROAD_WIDTH`, `ROAD_Y` y `LANE_X`.
+- La pista provisional (`src/server/Track.luau`) usa `ROAD_WIDTH` y `ROAD_Y`; sus carros y
+  camiones los coloca `Obstacles` con `LANE_X`.
 - El contrato futuro del coche es 8 × 5 × 14; no se cambia el modelo provisional
   en esta tarea. El camión centrado deja 1 stud por lado en un carril de 12;
   `LANE_MARGIN` es el margen del coche, no un requisito para todos los obstáculos.

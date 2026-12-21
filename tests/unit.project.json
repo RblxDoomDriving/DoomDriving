@@ -20,11 +20,23 @@
         "PhoneRules": {
           "$path": "../src/client/PhoneRules.luau"
         },
+        "ObstaclePatterns": {
+          "$path": "../src/server/ObstaclePatterns.luau"
+        },
         "UIIcons": {
           "$path": "../src/client/UIIcons.luau"
         },
         "CheckpointRules": {
           "$path": "../src/server/CheckpointRules.luau"
+        },
+        "ObstaclePool": {
+          "$path": "../src/server/ObstaclePool.luau"
+        },
+        "ObstacleField": {
+          "$path": "../src/server/ObstacleField.luau"
+        },
+        "TrackLayout": {
+          "$path": "../src/server/TrackLayout.luau"
         }
       },
       "Specs": {
