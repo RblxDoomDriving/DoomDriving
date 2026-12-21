@@ -2,6 +2,13 @@
   "name": "DoomDriving",
   "tree": {
     "$className": "DataModel",
+    "Lighting": {
+      "$properties": {
+        "FogStart": 150,
+        "FogEnd": 400,
+        "FogColor": [0.75, 0.8, 0.86]
+      }
+    },
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"

@@ -176,6 +176,27 @@ Prueba manual en Studio, porque TestEZ no simula física ni servicios:
 5. En el servidor, borra `Workspace.Track` y ejecuta `require(game.ServerScriptService.Server.Track).build()`:
    no quedan obstáculos repetidos.
 
+### Tramo de carretera y niebla
+
+`src/server/RoadSegment.luau` construye un tramo con su suelo, sus dos bordes y las marcas
+entre carriles. Las medidas salen de `Config` (`ROAD_WIDTH`, `ROAD_Y`, `LANE_X`, `SEGMENT_LENGTH`).
+Un tema (`RoadSegment.THEMES`) cambia colores y materiales sin tocar las medidas.
+Todavía no lo usa el juego: lo llamará `Road` cuando genere la carretera infinita.
+
+La niebla está en `default.project.json` (`Lighting`: `FogStart` 150 y `FogEnd` 400). Se cierra
+en `SPAWN_AHEAD`, que es hasta donde hay tramos garantizados.
+
+Prueba manual en Studio, porque TestEZ no dibuja nada:
+
+1. Pega esto en la barra de comandos y mira que salen cinco tramos seguidos, sin huecos:
+
+   ```lua
+   local S = require(game.ServerScriptService.Server.RoadSegment) local C = require(game.ReplicatedStorage.Shared.Config) for i = 0, 4 do S.build(C, workspace, i * C.SEGMENT_LENGTH, "prueba-" .. i) end
+   ```
+
+2. Colócate sobre el primero mirando hacia +Z: el final del último tramo no se ve, lo tapa la niebla.
+3. Borra el último tramo: desde el primero no se nota.
+
 ## TDD con TestEZ
 
 Las pruebas unitarias usan **TestEZ**, con una copia versionada y fijada en
