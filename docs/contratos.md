@@ -88,7 +88,11 @@ v(d) = INITIAL_SPEED + (MAX_SPEED - INITIAL_SPEED)
 posición local Z, ni el desplazamiento lateral, ni la longitud de un salto.
 Al empezar es cero. A 1 250 / 2 500 / 3 750 / 5 000 studs corresponden
 75 / 90 / 105 / 120 studs/s; después se mantiene en 120.
-Aquí se documenta la fórmula, sin implementar una función de movimiento.
+La da `Difficulty.at(d, Config)` (`src/shared/Difficulty.luau`), sin mover nada.
+
+La misma función devuelve la densidad de obstáculos, de 0 (fácil) a 1 (difícil). Sube con la
+misma fórmula de 0,2 (`START_DENSITY`) a 0,9 (`MAX_DENSITY`), pero durante 15 000 studs
+(`DENSITY_RAMP_DISTANCE`), para que la partida siga complicándose tras la velocidad máxima.
 
 Todo lo desplazable pertenecerá a `Workspace.World`: coches, tramos y obstáculos.
 Cuando un coche supere el umbral en Z local, el servidor coordinará una única
