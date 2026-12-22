@@ -2,7 +2,7 @@
 -- Perfil del jugador (DOO-9): forma de los datos, versión y valores iniciales.
 -- Solo define la ficha; no conoce jugadores ni guarda nada. Cargar y guardar perfiles
 -- corresponde al servidor (src/server/Profile), en el trabajo de Progresión y skins.
--- El perfil falso para pruebas vive aparte, en PlayerProfileFake: aquí solo va lo que usa el juego.
+-- El perfil falso para pruebas vive en tests/support/PlayerProfileFake y no llega al juego publicado.
 -- Está en ReplicatedStorage: el cliente puede leerlo, así que aquí no van secretos.
 export type Profile = {
 	version: number, -- versión del formato; súbela al cambiar los campos para poder migrar perfiles guardados
@@ -34,4 +34,4 @@ function PlayerProfile.default(): Profile
 	}
 end
 
-return PlayerProfile
+return table.freeze(PlayerProfile)

@@ -49,4 +49,8 @@ return function()
 			expect(contains(profile.ownedPhones, "test_car")).to.equal(false)
 		end)
 	end)
+
+	it("no deja cambiar la versión ni los valores iniciales", function()
+		expect(table.isfrozen(PlayerProfile)).to.equal(true)
+	end)
 end

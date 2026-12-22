@@ -46,6 +46,19 @@ return function()
 				PlayerProfileFake.new({ ownedSkins = {} })
 			end).to.throw()
 		end)
+
+		it("rechaza valores de otro tipo que el del campo", function()
+			for _, overrides in { { coins = "7" }, { ownedCars = "car_default" }, { equippedCar = 1 } } :: { any } do
+				expect(function()
+					PlayerProfileFake.new(overrides)
+				end).to.throw()
+			end
+		end)
+
+		it("permite un perfil incoherente si los tipos son correctos", function()
+			local profile = PlayerProfileFake.new({ equippedCar = "coche_que_no_posee" })
+			expect(contains(profile.ownedCars, profile.equippedCar)).to.equal(false)
+		end)
 	end)
 
 	it("no forma parte del módulo real", function()
