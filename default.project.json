@@ -4,6 +4,7 @@
     "$className": "DataModel",
     "Lighting": {
       "$properties": {
+        "Technology": "Voxel",
         "FogStart": 150,
         "FogEnd": 400,
         "FogColor": [0.75, 0.8, 0.86]

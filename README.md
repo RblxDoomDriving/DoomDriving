@@ -186,6 +186,9 @@ Todavía no lo usa el juego: lo llamará `Road` cuando genere la carretera infin
 La niebla está en `default.project.json` (`Lighting`: `FogStart` 150 y `FogEnd` 400). Se cierra
 en `SPAWN_AHEAD`, que es hasta donde hay tramos garantizados.
 
+`Lighting` también fija `Technology` en `Voxel`, el valor que el juego ya usaba. Sin esa línea
+Studio lee el archivo construido como `Compatibility` y migra la iluminación al abrirlo.
+
 Prueba manual en Studio, porque TestEZ no dibuja nada:
 
 1. Pega esto en la barra de comandos y mira que salen cinco tramos seguidos, sin huecos:

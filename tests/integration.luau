@@ -122,6 +122,16 @@ check(lighting ~= nil, "default.project.json debe describir Lighting para que la
 if lighting then
 	check(lighting.FogEnd <= config.SPAWN_AHEAD, "La niebla debe cerrarse antes de SPAWN_AHEAD")
 	check(lighting.FogStart > 0 and lighting.FogStart < lighting.FogEnd, "FogStart debe quedar antes de FogEnd")
+	-- Sin Technology en el archivo, Studio lo lee como Compatibility y migra la iluminación al abrirlo:
+	-- sale un aviso y cambia el aspecto. Se mira el texto porque Lune rellena el valor por defecto al leer.
+	check(
+		fs.readFile("DoomDriving.rbxlx"):find('name="Technology"', 1, true) ~= nil,
+		"Lighting debe fijar Technology en default.project.json"
+	)
+	check(
+		lighting.Technology == roblox.Enum.Technology.Voxel,
+		"Technology debe ser Voxel, el valor que ya usaba el juego"
+	)
 end
 
 -- Los obstáculos usan los carriles y las medidas del contrato.
