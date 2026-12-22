@@ -1,4 +1,4 @@
--- Contratos mínimos de los siete esqueletos incluidos en el build de Rojo.
+-- Contratos mínimos de los seis esqueletos incluidos en el build de Rojo.
 -- selene: allow(incorrect_standard_library_use)
 local fs = require("@lune/fs")
 -- selene: allow(incorrect_standard_library_use)
@@ -17,7 +17,6 @@ local paths = {
 	"StarterPlayer.StarterPlayerScripts.Client.HUD",
 	"StarterPlayer.StarterPlayerScripts.Client.Mobile",
 	"ServerScriptService.Server.Road",
-	"ServerScriptService.Server.Obstacles",
 	"ServerScriptService.Server.Match",
 	"ServerScriptService.Server.Profile",
 }

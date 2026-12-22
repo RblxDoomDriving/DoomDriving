@@ -14,8 +14,14 @@
         "Contracts": {
           "$path": "../src/shared/Contracts.luau"
         },
+        "Difficulty": {
+          "$path": "../src/shared/Difficulty.luau"
+        },
         "PhoneRules": {
           "$path": "../src/client/PhoneRules.luau"
+        },
+        "ObstaclePatterns": {
+          "$path": "../src/server/ObstaclePatterns.luau"
         },
         "UIIcons": {
           "$path": "../src/client/UIIcons.luau"
@@ -28,6 +34,15 @@
         },
         "PlayerProfileFake": {
           "$path": "../src/shared/PlayerProfileFake.luau"
+        },
+        "ObstaclePool": {
+          "$path": "../src/server/ObstaclePool.luau"
+        },
+        "ObstacleField": {
+          "$path": "../src/server/ObstacleField.luau"
+        },
+        "TrackLayout": {
+          "$path": "../src/server/TrackLayout.luau"
         }
       },
       "Specs": {

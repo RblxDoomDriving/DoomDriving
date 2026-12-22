@@ -54,7 +54,8 @@ hacia **+Z**.
 - Escala: 1 stud ≈ 0,28 m.
 - El coche provisional (`src/server/Vehicles.luau`) se construye a partir de `CAR_WIDTH`
   y mide 8 × 4,75 × 14 studs. Cualquier modelo que lo sustituya debe respetar ese ancho.
-- La pista provisional (`src/server/Track.luau`) usa `ROAD_WIDTH`, `ROAD_Y` y `LANE_X`.
+- La pista provisional (`src/server/Track.luau`) usa `ROAD_WIDTH` y `ROAD_Y`; sus carros y
+  camiones los coloca `Obstacles` con `LANE_X`.
 - El contrato futuro del coche es 8 × 5 × 14; no se cambia el modelo provisional
   en esta tarea. El camión centrado deja 1 stud por lado en un carril de 12;
   `LANE_MARGIN` es el margen del coche, no un requisito para todos los obstáculos.
@@ -87,7 +88,11 @@ v(d) = INITIAL_SPEED + (MAX_SPEED - INITIAL_SPEED)
 posición local Z, ni el desplazamiento lateral, ni la longitud de un salto.
 Al empezar es cero. A 1 250 / 2 500 / 3 750 / 5 000 studs corresponden
 75 / 90 / 105 / 120 studs/s; después se mantiene en 120.
-Aquí se documenta la fórmula, sin implementar una función de movimiento.
+La da `Difficulty.at(d, Config)` (`src/shared/Difficulty.luau`), sin mover nada.
+
+La misma función devuelve la densidad de obstáculos, de 0 (fácil) a 1 (difícil). Sube con la
+misma fórmula de 0,2 (`START_DENSITY`) a 0,9 (`MAX_DENSITY`), pero durante 15 000 studs
+(`DENSITY_RAMP_DISTANCE`), para que la partida siga complicándose tras la velocidad máxima.
 
 Todo lo desplazable pertenecerá a `Workspace.World`: coches, tramos y obstáculos.
 Cuando un coche supere el umbral en Z local, el servidor coordinará una única

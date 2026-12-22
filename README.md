@@ -65,7 +65,7 @@ También se puede ejecutar manualmente desde la pestaña **Actions** de GitHub.
 - Instala las versiones de Rojo, Selene, StyLua y Lune definidas en `rokit.toml`.
 - Comprueba el formato con StyLua y analiza el código con Selene.
 - Construye un lugar con Rojo y ejecuta las pruebas de integración sobre ese lugar.
-- Valida las interfaces mínimas de los siete módulos vacíos incluidos en el build.
+- Valida las interfaces mínimas de los seis módulos vacíos incluidos en el build.
 - Solo si las comprobaciones pasan, guarda el artefacto descargable durante 7 días.
 
 Para ejecutar las mismas comprobaciones localmente, después de `rokit install`:
@@ -129,7 +129,6 @@ Estas interfaces son contratos de código, no pantallas ni elementos gráficos.
 |---|---|---|
 | Conducción | `src/client/Driving.luau` | `Drive` sigue activo |
 | Carretera | `src/server/Road.luau` | `Track` sigue activo |
-| Obstáculos | `src/server/Obstacles.luau` | Permanecen en `Track` |
 | Partida | `src/server/Match.luau` | `Race` sigue activo |
 | HUD | `src/client/HUD.luau` | Permanece en `init.client.luau` |
 | Móvil | `src/client/Mobile.luau` | `Phone` sigue activo; es el teléfono del juego |
@@ -139,10 +138,43 @@ No se cargan desde los puntos de entrada todavía: no reemplazan los sistemas
 actuales ni crean conexiones, UI, instancias o guardados. La migración de lógica
 se realizará por separado. Los vehículos siguen gestionados por `Vehicles`.
 
-`tests/modules.luau` carga los siete esqueletos desde el lugar construido, en un
+`tests/modules.luau` carga los seis esqueletos desde el lugar construido, en un
 entorno sin dependencias, comprueba los métodos públicos y ejecuta su ciclo de
 vida repetidamente. Estas pruebas validan la API en ejecución, no sustituyen un
 análisis estático de tipos ni pruebas de jugabilidad.
+
+### Obstáculos
+
+`src/server/Obstacles.luau` crea coches y camiones provisionales en un carril y los
+puede reciclar al quedar atrás (con `update`, que el juego aún no llama). Las medidas salen de `Config`. La lógica está en `src/server/ObstaclePool.luau` y su ciclo de vida en `src/server/ObstacleField.luau`. Al dar a
+Play ya salen en la pista provisional: `Track` los coloca donde dice `src/server/TrackLayout.luau`.
+
+| Función | Qué hace |
+|---|---|
+| `init()` | Crea `Workspace.World.Obstacles` |
+| `spawn(kind, lane, z, segmentId)` | Coloca un `"Car"` o `"Truck"` en el carril 1, 2 o 3 de un tramo |
+| `update(playerZ)` | Recicla los que quedaron atrás de esa distancia. Todavía no lo llama el juego: lo hará la carretera infinita |
+| `destroy()` | Lo quita todo |
+
+Cada obstáculo es una `Part` con la etiqueta `Obstacle` y los atributos `Kind`, `Lane`,
+`ObstacleId` y `SegmentId` de [`docs/contratos.md`](docs/contratos.md).
+Para colocar otros a mano en Studio, pega esto en la barra de comandos:
+
+```lua
+local O = require(game.ServerScriptService.Server.Obstacles) O.init() for i = 1, 9 do O.spawn(if i % 2 == 0 then "Truck" else "Car", i % 3 + 1, i * 45, "prueba") end
+```
+
+Después, `O.update(300)` simula que el jugador va por Z = 300 (en la misma línea, porque
+`O` no se conserva entre comandos).
+
+Prueba manual en Studio, porque TestEZ no simula física ni servicios:
+
+1. Dale a Play: salen carros y camiones en los carriles, dentro de `Workspace.World.Obstacles`.
+2. Choca contra uno: el carro se para contra su caja invisible.
+3. Cáete o vuélcate después de un checkpoint: reapareces en el carril central sin nada encima.
+4. Salta la rampa a más de 90 studs/s: llegas al otro lado.
+5. En el servidor, borra `Workspace.Track` y ejecuta `require(game.ServerScriptService.Server.Track).build()`:
+   no quedan obstáculos repetidos.
 
 ## TDD con TestEZ
 
@@ -161,10 +193,25 @@ La primera suite prueba `CheckpointRules`: orden, duplicados, límites temporale
 continuación con un reloj reiniciado por el llamador. No prueba el respawn real de
 `Race` ni simula física, `Touched`, replicación o servicios de Roblox.
 
+La suite `ObstaclePool` cubre los obstáculos: etiqueta y atributos, tamaño, que ninguna
+pieza se salga de su carril, y el reciclado con una distancia simulada. No prueba choques.
+
+La suite `ObstacleField` cubre el ciclo de vida: `init` y `destroy` repetidos, volver a empezar,
+reutilizar la carpeta que ya exista y que ningún `ObstacleId` se repita en el mismo mundo.
+
+La suite `TrackLayout` cubre dónde van los carros y camiones de la pista provisional: que
+siempre quede un carril libre, que no tapen la rampa ni el carril donde se reaparece, y que
+haya sitio para cambiar de carril entre filas.
+
 Las suites `PhoneRules` y `UIIcons` cubren el móvil: qué icono, color y contador enseña
 el corazón con y sin like, la animación a 15 fps con el móvil bajado, la vuelta del feed
 al pasar del último clip, y las claves y el formato de los IDs de los iconos. No prueban
 la interfaz ni que las imágenes carguen: eso se comprueba en Studio.
+
+La suite `ObstaclePatterns` genera 20 000 filas de obstáculos con distintas velocidades y
+dificultades y comprueba que siempre se puede pasar: ninguna fila bloquea los 3 carriles y
+da tiempo a cambiar de carril, también si el coche acelera entre una fila y la siguiente. El tiempo de cambio y el de reacción son de mentira hasta
+que se midan en Studio. El generador todavía no está conectado a la partida.
 
 El ciclo TDD es: escribir un caso que falle, ejecutar `lune run tests/unit`,
 implementar lo mínimo para pasarlo y refactorizar manteniendo los tests en verde.
