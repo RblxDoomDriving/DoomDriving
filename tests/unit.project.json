@@ -26,6 +26,12 @@
         "UIIcons": {
           "$path": "../src/client/UIIcons.luau"
         },
+        "FakePlayer": {
+          "$path": "scene/server/FakePlayer.luau"
+        },
+        "SceneLayout": {
+          "$path": "scene/Layout.luau"
+        },
         "CheckpointRules": {
           "$path": "../src/server/CheckpointRules.luau"
         },

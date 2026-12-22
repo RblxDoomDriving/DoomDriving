@@ -1,0 +1,49 @@
+{
+  "name": "DoomDrivingEscena",
+  "tree": {
+    "$className": "DataModel",
+    "Players": {
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "../src/shared"
+      },
+      "Scene": {
+        "$className": "Folder",
+        "Command": {
+          "$className": "RemoteEvent"
+        },
+        "Layout": {
+          "$path": "scene/Layout.luau"
+        }
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$className": "Folder",
+        "ObstacleField": {
+          "$path": "../src/server/ObstacleField.luau"
+        },
+        "ObstaclePool": {
+          "$path": "../src/server/ObstaclePool.luau"
+        },
+        "Obstacles": {
+          "$path": "../src/server/Obstacles.luau"
+        }
+      },
+      "Scene": {
+        "$path": "scene/server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Scene": {
+          "$path": "scene/client"
+        }
+      }
+    }
+  }
+}
