@@ -217,6 +217,8 @@ end
 
 -- El benchmark de clips (ClipBench) es una herramienta local: no se sube encendido.
 check(config.PHONE_BENCH == false, "PHONE_BENCH solo se activa en local: no se sube en true")
+-- Lo mismo con la prueba de los controles de carril (LaneInputDemo): encendida, A y D dejan de girar el coche.
+check(config.LANE_INPUT_DEMO == false, "LANE_INPUT_DEMO solo se activa en local: no se sube en true")
 
 -- Ejecuta el módulo de checkpoints incluido en el build (incluidos sus self-checks).
 local rulesModule = resolve(place, "ServerScriptService.Server.CheckpointRules")

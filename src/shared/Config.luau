@@ -65,6 +65,7 @@ local Config = {
 	REEL_PREV_KEY = Enum.KeyCode.W,
 	REEL_NEXT_KEY = Enum.KeyCode.S,
 	SWIPE_MIN = 40, -- píxeles mínimos para que un deslizamiento cuente
+	LANE_INPUT_DEMO = false, -- solo desarrollo: true prueba los controles de carril con un sistema de mentira
 
 	-- Móvil
 	PHONE_KEY = Enum.KeyCode.F,

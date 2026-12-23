@@ -303,11 +303,29 @@ anti-exploits ni sustituye esa revisión.
 | Control | Estado | Lo implementa |
 |---|---|---|
 | F, rueda, E, deslizar sobre el móvil, corazón | Funciona (`src/client/Phone.luau`) | — |
-| A/D y flechas para cambiar de carril | Pendiente: hoy A/D giran el coche libremente (`src/client/Drive.luau`) | Conducción en primera persona |
-| Deslizar a los lados para cambiar de carril | Pendiente | Conducción en primera persona |
+| A/D y flechas para cambiar de carril | Lista la petición (`src/client/LaneInput.luau`), sin conectar: falta el sistema de carriles y hoy A/D giran el coche (`src/client/Drive.luau`) | Conducción en primera persona |
+| Deslizar a los lados para cambiar de carril | Igual: lista la petición, sin conectar | Conducción en primera persona |
 | W/S para pasar reels | Pendiente: hoy W/S aceleran y frenan, y quedan libres cuando el avance sea automático | Móvil y contenido |
 
 Con mando, hoy Y sube el móvil y X da like. El mando no forma parte de este contrato.
+
+### Conectar los controles de carril
+
+`LaneInput` solo pide `"Left"` o `"Right"`; en qué carril va el coche y qué pasa en los bordes lo decide el
+sistema de carriles:
+
+```lua
+local stop = LaneInput.start(playerGui, function(intent)
+	-- intent: "Left" o "Right", una vez por pulsación o deslizamiento
+end)
+```
+
+Mientras está encendido, A, D, ← y → no llegan a los controles por defecto: el coche no gira con ellas y las
+flechas no mueven la cámara. `stop()` lo apaga y se las devuelve.
+
+Para probarlo sin el sistema de carriles, pon `LANE_INPUT_DEMO = true` en `Config` (no lo subas así) y dale a
+Play: en pantalla sale el carril pedido. En táctil, elige un teléfono en el emulador de dispositivos de Studio y
+desliza con el ratón: fuera del móvil cambia de carril y, si empiezas sobre el móvil, no.
 
 ## Entorno de la carretera
 

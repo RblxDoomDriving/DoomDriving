@@ -27,6 +27,9 @@ local setPhoneRaised = Phone.start(playerGui)
 if Config.PHONE_BENCH then
 	task.spawn(require(script.ClipBench) :: any, playerGui, setPhoneRaised)
 end
+if Config.LANE_INPUT_DEMO then
+	require(script.LaneInputDemo)(playerGui)
+end
 
 -- Avisos del servidor (checkpoints, meta, respawn). Solo se muestran.
 local hud = Instance.new("ScreenGui")
