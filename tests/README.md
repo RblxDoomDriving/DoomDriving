@@ -81,7 +81,8 @@ Abre `Escena.rbxlx` en Studio y dale a Play. En el panel de la izquierda:
 |---|---|
 | Mi carril ◀ ▶ | Cambia de carril al jugador; en los bordes se queda donde está |
 | Poner Car / Truck 1 2 3 | Pone el obstáculo en ese carril, 150 studs por delante |
-| Pausa | Para y reanuda al jugador, para mirar con calma |
+| Cruza Pedestrian / Dog / Cow / Ball ◀ ▶ | Lo hace cruzar hacia ese lado, 220 studs por delante: primero avisa con un «!». Si no cabe antes del final, sale al principio del tramo |
+| Pausa | Para y reanuda al jugador, para mirar con calma; los cruces siguen |
 | Quitar todo | Deja el tramo vacío |
 | Reiniciar | Vuelve al inicio con los obstáculos de `Layout` |
 
@@ -90,7 +91,7 @@ Cuando el jugador toca un obstáculo, el coche se pone amarillo, sube la cuenta 
 
 Para una prueba que quieras repetir, cambia la lista `obstacles` de `tests/scene/Layout.luau` (tipo, carril y
 `z`) y vuelve a construir. Si `Obstacles` aprende un tipo nuevo, añádelo a `KINDS` y tendrá sus botones; su
-largo va también en `LENGTHS`, en `tests/specs/Scene.spec.luau`.
+largo va también en `LENGTHS`, en `tests/specs/Scene.spec.luau`. Si cruza la carretera, va en `CROSSERS`.
 
 La escena simplifica a propósito dos cosas que son de otros módulos: el cambio de carril es instantáneo y el choque
 es un contacto de cajas para verlo en pantalla, no la detección del juego. Nada de `tests/scene/` llega al juego

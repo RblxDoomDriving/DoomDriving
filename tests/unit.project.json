@@ -38,6 +38,9 @@
         "ObstaclePool": {
           "$path": "../src/server/ObstaclePool.luau"
         },
+        "Crossing": {
+          "$path": "../src/server/Crossing.luau"
+        },
         "ObstacleField": {
           "$path": "../src/server/ObstacleField.luau"
         },

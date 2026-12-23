@@ -5,7 +5,9 @@ export type Obstacle = { kind: string, lane: number, z: number }
 return table.freeze({
 	LENGTH = 600, -- studs del tramo recto; al acabarlo, el jugador de mentira vuelve al inicio
 	AHEAD = 150, -- studs por delante del jugador donde cae lo que se pone con los botones
-	KINDS = { "Car", "Truck" }, -- tipos con botón; añade aquí los que Obstacles aprenda a crear
+	CROSS_AHEAD = 220, -- igual para lo que cruza: más lejos, porque primero avisa y tarda en llegar a los carriles
+	KINDS = { "Car", "Truck" }, -- tipos con botón; añade aquí los que Obstacles aprenda a poner quietos
+	CROSSERS = { "Pedestrian", "Dog", "Cow", "Ball" }, -- tipos con botones para cruzar de un borde al otro
 
 	-- z: centro del obstáculo, de 0 a LENGTH. Carril 1 = izquierda del conductor.
 	obstacles = {

@@ -24,6 +24,12 @@
     "ServerScriptService": {
       "Server": {
         "$className": "Folder",
+        "Constants": {
+          "$path": "../src/server/Constants.luau"
+        },
+        "Crossing": {
+          "$path": "../src/server/Crossing.luau"
+        },
         "ObstacleField": {
           "$path": "../src/server/ObstacleField.luau"
         },

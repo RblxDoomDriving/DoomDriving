@@ -112,6 +112,12 @@ for _, kind in Layout.KINDS do
 	end
 	row(`Poner {kind}`, buttons)
 end
+for _, kind in Layout.CROSSERS do
+	row(
+		`Cruza {kind}`,
+		{ { label = "◀", order = { "Cross", kind, -1 } }, { label = "▶", order = { "Cross", kind, 1 } } }
+	)
+end
 row("", {
 	{ label = "Pausa", order = { "Pause" } },
 	{ label = "Quitar todo", order = { "Clear" } },

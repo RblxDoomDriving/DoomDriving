@@ -110,6 +110,7 @@ RunService.Heartbeat:Connect(function(dt)
 		table.clear(hits) -- cada vuelta vuelve a contar los mismos obstáculos
 	end
 	root.CFrame = CFrame.new(Config.LANE_X[state.lane], Config.ROAD_Y + CAR.Y / 2, state.z)
+	Obstacles.step(dt) -- también en pausa: así se mira un cruce con el jugador parado
 	root:SetAttribute("Lane", state.lane)
 	root:SetAttribute("Speed", state.speed)
 	root:SetAttribute("Distance", state.distance)
@@ -124,6 +125,17 @@ local commands: { [string]: (any, any) -> () } = {
 	Put = function(kind, lane)
 		if table.find(Layout.KINDS, kind) and Config.LANE_X[lane] then
 			Obstacles.spawn(kind, lane, (player.state().z + Layout.AHEAD) % Layout.LENGTH, SEGMENT)
+		end
+	end,
+	-- side: 1 cruza de izquierda a derecha y -1 al revés.
+	Cross = function(kind, side)
+		if table.find(Layout.CROSSERS, kind) then
+			local left, right = 0, Config.LANE_COUNT + 1
+			local from, to = left, right
+			if side == -1 then
+				from, to = right, left
+			end
+			Obstacles.cross(kind, from, to, (player.state().z + Layout.CROSS_AHEAD) % Layout.LENGTH, SEGMENT)
 		end
 	end,
 	Clear = function()

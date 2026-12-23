@@ -1,5 +1,6 @@
 -- Escena de prueba (tests/scene): el avance del jugador de mentira y la lista de obstáculos inicial.
 local Config = require(script.Parent.Parent.Source.Config)
+local Contracts = require(script.Parent.Parent.Source.Contracts)
 local Difficulty = require(script.Parent.Parent.Source.Difficulty)
 local FakePlayer = require(script.Parent.Parent.Source.FakePlayer)
 local Layout = require(script.Parent.Parent.Source.SceneLayout)
@@ -97,6 +98,15 @@ return function()
 						expect(math.abs(o.z - other.z) >= half + LENGTHS[other.kind] / 2).to.equal(true)
 					end
 				end
+			end
+		end)
+
+		it("solo hace cruzar tipos del contrato, y ninguno da premio por pasar cerca", function()
+			local kinds = string.split(Contracts.Obstacle.Attributes.Kind, "|")
+			expect(#Layout.CROSSERS > 0).to.equal(true)
+			for _, kind in Layout.CROSSERS do
+				expect(table.find(kinds, kind) ~= nil).to.equal(true)
+				expect(Config.NEAR_MISS_KINDS[kind]).to.equal(false)
 			end
 		end)
 
