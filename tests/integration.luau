@@ -116,24 +116,6 @@ check(trackSource:find("TrackLayout.obstacles", 1, true) ~= nil, "Track debe dec
 check(trackSource:find("Obstacles.spawn", 1, true) ~= nil, "Track debe colocar carros y camiones con Obstacles")
 check(trackSource:find('"Obstacle"', 1, true) == nil, "Track no debe crear bloques de obstáculo propios")
 
--- La niebla va en default.project.json y tapa los tramos antes de donde aparecen (docs/contratos.md).
-local lighting = place:FindFirstChildOfClass("Lighting")
-check(lighting ~= nil, "default.project.json debe describir Lighting para que la niebla quede en el repo")
-if lighting then
-	check(lighting.FogEnd <= config.SPAWN_AHEAD, "La niebla debe cerrarse antes de SPAWN_AHEAD")
-	check(lighting.FogStart > 0 and lighting.FogStart < lighting.FogEnd, "FogStart debe quedar antes de FogEnd")
-	-- Sin Technology en el archivo, Studio lo lee como Compatibility y migra la iluminación al abrirlo:
-	-- sale un aviso y cambia el aspecto. Se mira el texto porque Lune rellena el valor por defecto al leer.
-	check(
-		fs.readFile("DoomDriving.rbxlx"):find('name="Technology"', 1, true) ~= nil,
-		"Lighting debe fijar Technology en default.project.json"
-	)
-	check(
-		lighting.Technology == roblox.Enum.Technology.Voxel,
-		"Technology debe ser Voxel, el valor que ya usaba el juego"
-	)
-end
-
 -- Los obstáculos usan los carriles y las medidas del contrato.
 local obstaclesSource = resolve(place, "ServerScriptService.Server.Obstacles").Source
 for _, key in

@@ -179,22 +179,21 @@ Prueba manual en Studio, porque TestEZ no simula física ni servicios:
 ### Tramo de carretera y niebla
 
 `src/server/RoadSegment.luau` construye un tramo con su suelo, sus dos bordes y las marcas
-entre carriles. Las medidas salen de `Config` (`ROAD_WIDTH`, `ROAD_Y`, `LANE_X`, `SEGMENT_LENGTH`).
+entre carriles. Las medidas salen de `Config` (`ROAD_WIDTH`, `ROAD_Y`, `LANE_X`, `SEGMENT_LENGTH`, `SPAWN_AHEAD`).
 Un tema (`RoadSegment.THEMES`) cambia colores y materiales sin tocar las medidas.
 Todavía no lo usa el juego: lo llamará `Road` cuando genere la carretera infinita.
 
-La niebla está en `default.project.json` (`Lighting`: `FogStart` 150 y `FogEnd` 400). Se cierra
-en `SPAWN_AHEAD`, que es hasta donde hay tramos garantizados.
-
-`Lighting` también fija `Technology` en `Voxel`, el valor que el juego ya usaba. Sin esa línea
-Studio lee el archivo construido como `Compatibility` y migra la iluminación al abrirlo.
+La niebla la pone `RoadSegment.applyFog(Lighting, Config)`. Se cierra en `SPAWN_AHEAD`, que es
+hasta donde hay tramos garantizados, y el suelo de cada tramo llega a los lados hasta esa misma
+distancia. No va en `default.project.json` porque ahí cambiaría también la pista provisional de
+`Track`: la llamará `Road` cuando la sustituya.
 
 Prueba manual en Studio, porque TestEZ no dibuja nada:
 
 1. Pega esto en la barra de comandos y mira que salen cinco tramos seguidos, sin huecos:
 
    ```lua
-   local S = require(game.ServerScriptService.Server.RoadSegment) local C = require(game.ReplicatedStorage.Shared.Config) for i = 0, 4 do S.build(C, workspace, i * C.SEGMENT_LENGTH, "prueba-" .. i) end
+   local S = require(game.ServerScriptService.Server.RoadSegment) local C = require(game.ReplicatedStorage.Shared.Config) S.applyFog(game.Lighting, C) for i = 0, 4 do S.build(C, workspace, i * C.SEGMENT_LENGTH, "prueba-" .. i) end
    ```
 
 2. Colócate sobre el primero mirando hacia +Z: el final del último tramo no se ve, lo tapa la niebla.

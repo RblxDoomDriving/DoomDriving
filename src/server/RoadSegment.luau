@@ -7,23 +7,25 @@ export type Measures = {
 	ROAD_Y: number, -- altura de la superficie de la calzada
 	LANE_X: { number }, -- centro de cada carril
 	SEGMENT_LENGTH: number,
+	SPAWN_AHEAD: number, -- hasta dónde hay tramos por delante: ahí se cierra la niebla y acaba el suelo
 }
 export type Surface = { color: Color3, material: Enum.Material }
-export type Theme = { road: Surface, ground: Surface, edge: Surface, mark: Surface }
+export type Theme = { road: Surface, ground: Surface, edge: Surface, mark: Surface, fog: Color3 }
 
 local RoadSegment = {}
 
 -- Un tema solo cambia el aspecto. Las variantes (ciudad, desierto…) se añaden aquí sin tocar las medidas.
 RoadSegment.THEMES = table.freeze({
 	default = table.freeze({
-		road = { color = Color3.fromRGB(45, 45, 50), material = Enum.Material.Asphalt },
-		ground = { color = Color3.fromRGB(70, 95, 60), material = Enum.Material.Grass },
-		edge = { color = Color3.fromRGB(215, 215, 215), material = Enum.Material.Concrete },
-		mark = { color = Color3.fromRGB(240, 240, 240), material = Enum.Material.SmoothPlastic },
+		road = table.freeze({ color = Color3.fromRGB(45, 45, 50), material = Enum.Material.Asphalt }),
+		ground = table.freeze({ color = Color3.fromRGB(70, 95, 60), material = Enum.Material.Grass }),
+		edge = table.freeze({ color = Color3.fromRGB(215, 215, 215), material = Enum.Material.Concrete }),
+		mark = table.freeze({ color = Color3.fromRGB(240, 240, 240), material = Enum.Material.SmoothPlastic }),
+		fog = Color3.fromRGB(191, 204, 219),
 	}),
 })
 
-local GROUND_MARGIN = 400 -- studs de suelo a cada lado: lo que alcanza la niebla (FogEnd en default.project.json)
+local FOG_START = 0.375 -- la niebla empieza a esta parte de SPAWN_AHEAD y se cierra al llegar a él
 local THICKNESS = 1 -- grosor de la calzada y del suelo
 local EDGE = Vector3.new(2, 4, 0) -- ancho y alto del borde; el largo es el del tramo
 local MARK = Vector3.new(0.5, 0.1, 6) -- cada trazo de la línea discontinua
@@ -47,6 +49,7 @@ end
 function RoadSegment.build(config: Measures, parent: Instance, startZ: number, segmentId: string, theme: Theme?): Model
 	local look = theme or RoadSegment.THEMES.default
 	local width, length, top = config.ROAD_WIDTH, config.SEGMENT_LENGTH, config.ROAD_Y
+	assert(length % MARK_STEP == 0, "SEGMENT_LENGTH debe ser múltiplo de " .. MARK_STEP)
 	local z = startZ + length / 2
 
 	local segment = Instance.new("Model")
@@ -54,10 +57,11 @@ function RoadSegment.build(config: Measures, parent: Instance, startZ: number, s
 	segment:SetAttribute("SegmentId", segmentId)
 
 	-- El suelo queda en Y = 0, por debajo de la calzada, para que las dos superficies no parpadeen.
+	-- A cada lado llega hasta SPAWN_AHEAD, donde la niebla ya lo tapa todo.
 	block(
 		segment,
 		"Ground",
-		Vector3.new(width + 2 * GROUND_MARGIN, THICKNESS, length),
+		Vector3.new(width + 2 * config.SPAWN_AHEAD, THICKNESS, length),
 		Vector3.new(0, -THICKNESS / 2, z),
 		look.ground
 	)
@@ -82,6 +86,14 @@ function RoadSegment.build(config: Measures, parent: Instance, startZ: number, s
 
 	segment.Parent = parent
 	return segment
+end
+
+-- Niebla que tapa los tramos antes de donde aparecen y desaparecen. La pone quien genere la carretera
+-- (Road), no default.project.json: ahí cambiaría también la pista provisional de Track.
+function RoadSegment.applyFog(lighting: Lighting, config: Measures, theme: Theme?)
+	lighting.FogEnd = config.SPAWN_AHEAD
+	lighting.FogStart = config.SPAWN_AHEAD * FOG_START
+	lighting.FogColor = (theme or RoadSegment.THEMES.default).fog
 end
 
 return RoadSegment

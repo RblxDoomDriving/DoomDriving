@@ -6,9 +6,18 @@ local function config()
 	return require(Source.Config)
 end
 
-local function build(startZ, theme)
+-- Config con algunas medidas cambiadas, para probar que el tramo las lee y no las copia.
+local function measures(overrides)
+	local copy = table.clone(config())
+	for key, value in overrides or {} do
+		copy[key] = value
+	end
+	return copy
+end
+
+local function build(startZ, theme, overrides)
 	local parent = Instance.new("Folder")
-	local segment = require(Source.RoadSegment).build(config(), parent, startZ or 0, "tramo-1", theme)
+	local segment = require(Source.RoadSegment).build(measures(overrides), parent, startZ or 0, "tramo-1", theme)
 	return segment, parent
 end
 
@@ -148,6 +157,45 @@ return function()
 			expect(a.Color == b.Color).to.equal(false)
 			expect(a.Size).to.equal(b.Size)
 			expect(#plain:GetChildren()).to.equal(#themed:GetChildren())
+		end)
+
+		it("el suelo llega a cada lado hasta donde alcanza la vista, que es SPAWN_AHEAD", function()
+			local Config = config()
+			for _, ahead in { Config.SPAWN_AHEAD, Config.SPAWN_AHEAD + 100 } do
+				local low, high = bounds(named(build(0, nil, { SPAWN_AHEAD = ahead }), "Ground")[1])
+				expect(near(high.X, Config.ROAD_WIDTH / 2 + ahead)).to.equal(true)
+				expect(near(low.X, -Config.ROAD_WIDTH / 2 - ahead)).to.equal(true)
+			end
+		end)
+
+		it("no construye un tramo cuyo largo rompa el ritmo de las marcas", function()
+			local Config = config()
+			expect(function()
+				build(0, nil, { SEGMENT_LENGTH = Config.SEGMENT_LENGTH - 20 })
+			end).to.throw()
+		end)
+
+		it("el tema por defecto no se puede modificar desde fuera", function()
+			local default = require(Source.RoadSegment).THEMES.default
+			for _, name in { "road", "ground", "edge", "mark" } do
+				expect(table.isfrozen(default[name])).to.equal(true)
+			end
+		end)
+
+		it("la niebla se cierra en SPAWN_AHEAD, empieza antes y toma el color del tema", function()
+			local Config = config()
+			local RoadSegment = require(Source.RoadSegment)
+			local lighting = { FogStart = 0, FogEnd = 100000, FogColor = Color3.new(0, 0, 0) }
+			RoadSegment.applyFog(lighting, Config)
+			expect(lighting.FogEnd).to.equal(Config.SPAWN_AHEAD)
+			expect(lighting.FogStart > 0 and lighting.FogStart < lighting.FogEnd).to.equal(true)
+			expect(lighting.FogColor).to.equal(RoadSegment.THEMES.default.fog)
+
+			local theme = table.clone(RoadSegment.THEMES.default)
+			theme.fog = Color3.fromRGB(200, 170, 120)
+			RoadSegment.applyFog(lighting, measures({ SPAWN_AHEAD = Config.SPAWN_AHEAD + 100 }), theme)
+			expect(lighting.FogEnd).to.equal(Config.SPAWN_AHEAD + 100)
+			expect(lighting.FogColor).to.equal(theme.fog)
 		end)
 	end)
 end
