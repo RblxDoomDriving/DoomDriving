@@ -29,6 +29,12 @@
         "CheckpointRules": {
           "$path": "../src/server/CheckpointRules.luau"
         },
+        "PlayerProfile": {
+          "$path": "../src/shared/PlayerProfile.luau"
+        },
+        "PlayerProfileFake": {
+          "$path": "support/PlayerProfileFake.luau"
+        },
         "ObstaclePool": {
           "$path": "../src/server/ObstaclePool.luau"
         },
