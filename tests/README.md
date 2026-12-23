@@ -66,6 +66,38 @@ real y códigos de error para los fixtures negativos. No modifica archivos de
 producción ni las especificaciones; los fixtures se crean solo en el modelo
 deserializado en memoria.
 
+## Escena de prueba
+
+Un lugar aparte para probar obstáculos sin esperar al resto del juego: un tramo recto, un jugador de mentira que
+avanza solo a la velocidad de `Config` y los obstáculos del módulo real (`src/server/Obstacles.luau`).
+
+```sh
+rojo build tests/scene.project.json --output Escena.rbxlx
+```
+
+Abre `Escena.rbxlx` en Studio y dale a Play. En el panel de la izquierda:
+
+| Botón | Qué hace |
+|---|---|
+| Mi carril ◀ ▶ | Cambia de carril al jugador; en los bordes se queda donde está |
+| Poner Car / Truck 1 2 3 | Pone el obstáculo en ese carril, 150 studs por delante |
+| Cruza Pedestrian / Dog / Cow / Ball ◀ ▶ | Lo hace cruzar hacia ese lado, 220 studs por delante: primero avisa con un «!». Si no cabe antes del final, sale al principio del tramo |
+| Pausa | Para y reanuda al jugador, para mirar con calma; los cruces siguen |
+| Quitar todo | Deja el tramo vacío |
+| Reiniciar | Vuelve al inicio con los obstáculos de `Layout` |
+
+Cuando el jugador toca un obstáculo, el coche se pone amarillo, sube la cuenta de choques y en Output sale
+`[Escena] Choque con …`. Al acabar el tramo vuelve al inicio y cada vuelta va más rápido.
+
+Para una prueba que quieras repetir, cambia la lista `obstacles` de `tests/scene/Layout.luau` (tipo, carril y
+`z`) y vuelve a construir. Si `Obstacles` aprende un tipo nuevo, añádelo a `KINDS` y tendrá sus botones; su
+largo va también en `LENGTHS`, en `tests/specs/Scene.spec.luau`. Si cruza la carretera, va en `CROSSERS`.
+
+La escena simplifica a propósito dos cosas que son de otros módulos: el cambio de carril es instantáneo y el choque
+es un contacto de cajas para verlo en pantalla, no la detección del juego. Nada de `tests/scene/` llega al juego
+publicado. La suite `Scene` comprueba el avance del jugador y que la lista de `Layout` sea válida; el panel, la
+cámara y los choques se prueban en Studio.
+
 ## Qué se ejecuta en CI
 
 - `ci.yml`: formato, Selene, build de producción, integración y contratos de los
