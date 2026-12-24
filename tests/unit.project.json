@@ -37,6 +37,9 @@
         },
         "TrackLayout": {
           "$path": "../src/server/TrackLayout.luau"
+        },
+        "RoadSegment": {
+          "$path": "../src/server/RoadSegment.luau"
         }
       },
       "Specs": {
