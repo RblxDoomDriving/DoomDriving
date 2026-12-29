@@ -10,6 +10,12 @@ local Constants = {
 		SPAWN_DELAY = 0.5, -- segundos de espera para que el personaje termine de cargar
 	}),
 
+	-- Obstacles: peatones, animales y objetos que cruzan la carretera (se ajustan probando en Studio).
+	Obstacles = table.freeze({
+		CROSS_WARNING = 1.5, -- segundos avisando en el sitio antes de salir a la calzada
+		CROSS_SPEED = table.freeze({ Pedestrian = 12, Dog = 20, Cow = 6, Ball = 24 }), -- studs/s
+	}),
+
 	-- Track: pista provisional de bloques.
 	Track = table.freeze({
 		OBSTACLE_SEED = 42, -- semilla fija: los obstáculos salen siempre en el mismo sitio

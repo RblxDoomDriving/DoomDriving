@@ -1,6 +1,16 @@
 local ObstaclePool = require(script.Parent.Parent.Source.ObstaclePool)
 
-local SIZES = { Car = Vector3.new(8, 5, 14), Truck = Vector3.new(10, 10, 30) }
+local SIZES = {
+	Car = Vector3.new(8, 5, 14),
+	Truck = Vector3.new(10, 10, 30),
+	Pedestrian = Vector3.new(2, 5, 2),
+	Dog = Vector3.new(2, 3, 4),
+	Cow = Vector3.new(4, 5, 8),
+	Ball = Vector3.new(3, 3, 3),
+}
+local CROSSING = { warning = 1.5, speeds = { Pedestrian = 12, Dog = 20, Cow = 6, Ball = 24 } }
+local LEFT, RIGHT = 0, 4 -- bordes de la calzada: X = 24 y X = -24
+local BOUNCE = 1 -- studs que puede subir el modelo al dar saltitos; la caja de choque no se mueve
 local LANE_X = { 12, 0, -12 }
 local LANE_WIDTH = 12
 local ROAD_Y = 0.2
@@ -16,6 +26,7 @@ local function newPool(sizes)
 		laneWidth = LANE_WIDTH,
 		roadY = ROAD_Y,
 		recycleBehind = RECYCLE_BEHIND,
+		crossing = CROSSING,
 		parent = parent,
 	})
 	return pool, parent
@@ -40,6 +51,22 @@ end
 
 local function laneOverflow(part, lane)
 	return math.abs(part.CFrame.Position.X - LANE_X[lane]) + part.Size.X / 2 - LANE_WIDTH / 2
+end
+
+-- Piezas del aviso (el «!» que sale encima antes de cruzar).
+local function warningsOf(obstacle)
+	local found = {}
+	for _, part in partsOf(obstacle) do
+		if part.Name == "Warning" then
+			table.insert(found, part)
+		end
+	end
+	return found
+end
+
+-- Hacia dónde mira en X: 1 hacia la izquierda del conductor (+X), -1 hacia la derecha, 0 en el sentido de la marcha.
+local function facingX(obstacle)
+	return math.round(obstacle.CFrame:VectorToWorldSpace(Vector3.new(0, 0, 1)).X)
 end
 
 -- selene: allow(undefined_variable)
@@ -121,6 +148,7 @@ return function()
 				laneWidth = LANE_WIDTH,
 				roadY = ROAD_Y,
 				recycleBehind = RECYCLE_BEHIND,
+				crossing = CROSSING,
 				parent = parent,
 				nextId = function()
 					count += 1
@@ -242,6 +270,185 @@ return function()
 			expect(obstacle.Parent).to.equal(parent)
 			pool.update(200)
 			expect(obstacle.Parent).to.equal(nil)
+		end)
+	end)
+
+	describe("ObstaclePool.cross", function()
+		for kind, speed in CROSSING.speeds do
+			it(`{kind}: cruza de un borde al otro y Lane dice en cada momento qué carril ocupa`, function()
+				local pool = newPool()
+				local obstacle = pool.cross(kind, LEFT, RIGHT, 100, SEGMENT)
+				pool.step(CROSSING.warning)
+				local lanes, elapsed = {}, 0
+				while elapsed < 48 / speed + 0.5 do
+					local x = obstacle.CFrame.Position.X
+					local lane = if x >= 6 then 1 elseif x >= -6 then 2 else 3
+					expect(x).to.be.near(math.max(24 - speed * elapsed, -24), EPSILON)
+					expect(obstacle:GetAttribute("Lane")).to.equal(lane)
+					if lanes[#lanes] ~= lane then
+						table.insert(lanes, lane)
+					end
+					-- 1/64 y no 1/60: suma exacta, para comparar justo en la raya entre carriles
+					pool.step(1 / 64)
+					elapsed += 1 / 64
+				end
+				expect(table.concat(lanes, ",")).to.equal("1,2,3")
+			end)
+		end
+
+		it("es un obstáculo como los demás: etiqueta, atributos y caja de su tamaño", function()
+			local pool, parent = newPool()
+			local obstacle = pool.cross("Pedestrian", LEFT, RIGHT, 100, "tramo-7")
+			expect(obstacle:HasTag("Obstacle")).to.equal(true)
+			expect(obstacle:GetAttribute("Kind")).to.equal("Pedestrian")
+			expect(obstacle:GetAttribute("Lane")).to.equal(1)
+			expect(obstacle:GetAttribute("SegmentId")).to.equal("tramo-7")
+			expect(obstacle:GetAttribute("ObstacleId") ~= nil).to.equal(true)
+			expect(obstacle.Size).to.equal(SIZES.Pedestrian)
+			expect(obstacle.Parent).to.equal(parent)
+			for _, child in obstacle:GetDescendants() do
+				expect(child:HasTag("Obstacle")).to.equal(false)
+			end
+		end)
+
+		it("espera fuera de la calzada y mira hacia donde va a cruzar", function()
+			local pool = newPool()
+			for kind, size in { Pedestrian = SIZES.Pedestrian, Cow = SIZES.Cow } do
+				local right = pool.cross(kind, LEFT, RIGHT, 100, SEGMENT)
+				expect(facingX(right)).to.equal(-1)
+				expect(right.CFrame.Position.X - size.Z / 2 > 18).to.equal(true) -- de lado, su largo va en X
+				local left = pool.cross(kind, RIGHT, LEFT, 200, SEGMENT)
+				expect(facingX(left)).to.equal(1)
+				expect(left.CFrame.Position.X + size.Z / 2 < -18).to.equal(true)
+			end
+		end)
+
+		it("avisa antes de salir y quita el aviso al echar a andar", function()
+			local pool = newPool()
+			local obstacle = pool.cross("Dog", LEFT, RIGHT, 100, SEGMENT)
+			local top = obstacle.CFrame.Position.Y + SIZES.Dog.Y / 2
+			pool.step(CROSSING.warning - 0.1)
+			expect(#warningsOf(obstacle) > 0).to.equal(true)
+			for _, part in warningsOf(obstacle) do
+				expect(part.CFrame.Position.Y - part.Size.Y / 2 > top).to.equal(true)
+				expect(part.CanCollide or part.CanTouch or part.CanQuery).to.equal(false)
+				expect(part.Anchored).to.equal(true)
+			end
+			expect(obstacle.CFrame.Position.X).to.equal(24)
+			pool.step(0.2)
+			expect(#warningsOf(obstacle)).to.equal(0)
+			expect(obstacle.CFrame.Position.X < 24).to.equal(true)
+		end)
+
+		it("el modelo va dando saltitos, pero sus piezas siguen a la caja y esta solo se mueve en X", function()
+			local pool = newPool()
+			local obstacle = pool.cross("Pedestrian", LEFT, RIGHT, 100, SEGMENT)
+			local highest = 0
+			for _ = 1, 50 do
+				pool.step(0.1)
+				expect(obstacle.CFrame.Position.Y).to.be.near(ROAD_Y + SIZES.Pedestrian.Y / 2, EPSILON)
+				expect(obstacle.CFrame.Position.Z).to.be.near(100, EPSILON)
+				for _, part in partsOf(obstacle) do
+					local at = obstacle.CFrame:ToObjectSpace(part.CFrame).Position
+					local room = (SIZES.Pedestrian - part.Size) / 2
+					expect(math.abs(at.X) <= room.X + EPSILON).to.equal(true)
+					expect(math.abs(at.Z) <= room.Z + EPSILON).to.equal(true)
+					if part.Name ~= "Warning" then
+						expect(at.Y >= -room.Y - EPSILON and at.Y <= room.Y + BOUNCE).to.equal(true)
+						highest = math.max(highest, at.Y - room.Y)
+					end
+				end
+			end
+			expect(highest > 0.1).to.equal(true)
+		end)
+
+		it("al llegar se queda en el otro borde, apoyado en el suelo, hasta que se recicla", function()
+			local pool, parent = newPool()
+			local obstacle = pool.cross("Cow", LEFT, RIGHT, 100, SEGMENT)
+			pool.step(60)
+			pool.step(60)
+			expect(obstacle.CFrame.Position.X).to.be.near(-24, EPSILON)
+			for _, part in partsOf(obstacle) do
+				local at = obstacle.CFrame:ToObjectSpace(part.CFrame).Position
+				expect(math.abs(at.Y) + part.Size.Y / 2 <= SIZES.Cow.Y / 2 + EPSILON).to.equal(true)
+			end
+			-- De lado, lo que ocupa en Z es su ancho (4), no su largo (8).
+			local limit = 100 + SIZES.Cow.X / 2 + RECYCLE_BEHIND
+			pool.update(limit - 0.1)
+			expect(obstacle.Parent).to.equal(parent)
+			pool.update(limit + 0.1)
+			expect(obstacle.Parent).to.equal(nil)
+		end)
+
+		it("sigue cruzando en su sitio si el mundo se desplaza hacia el origen", function()
+			local pool = newPool()
+			local obstacle = pool.cross("Pedestrian", LEFT, RIGHT, 20100, SEGMENT)
+			pool.step(CROSSING.warning + 1)
+			for _, part in partsOf(obstacle) do
+				part.CFrame = part.CFrame - Vector3.new(0, 0, 20000)
+			end
+			pool.step(1)
+			expect(obstacle.CFrame.Position.X).to.be.near(0, EPSILON)
+			for _, part in partsOf(obstacle) do
+				expect(math.abs(part.CFrame.Position.Z - 100) <= SIZES.Pedestrian.X).to.equal(true)
+			end
+		end)
+
+		it("reciclado a mitad del aviso, vuelve quieto, de frente y sin aviso", function()
+			local pool = newPool()
+			local old = pool.cross("Pedestrian", LEFT, RIGHT, 0, SEGMENT)
+			pool.update(200)
+			local new = pool.spawn("Pedestrian", 3, 600, SEGMENT)
+			expect(new).to.equal(old)
+			expect(#warningsOf(new)).to.equal(0)
+			expect(facingX(new)).to.equal(0)
+			pool.step(10)
+			expect((new.CFrame.Position - Vector3.new(-12, ROAD_Y + 2.5, 600)).Magnitude).to.be.near(0, EPSILON)
+			expect(new:GetAttribute("Lane")).to.equal(3)
+		end)
+
+		it("reciclado y vuelto a cruzar, empieza el cruce de cero", function()
+			local pool = newPool()
+			local old = pool.cross("Dog", LEFT, RIGHT, 0, SEGMENT)
+			local oldId = old:GetAttribute("ObstacleId")
+			pool.step(60)
+			pool.update(200)
+			local new = pool.cross("Dog", RIGHT, LEFT, 600, SEGMENT)
+			expect(new).to.equal(old)
+			expect(new:GetAttribute("ObstacleId") ~= oldId).to.equal(true)
+			expect(new:GetAttribute("Lane")).to.equal(3)
+			expect(new.CFrame.Position.X).to.equal(-24)
+			expect(#warningsOf(new) > 0).to.equal(true)
+		end)
+
+		it("step no mueve a los que están quietos", function()
+			local pool = newPool()
+			local car = pool.spawn("Car", 1, 100, SEGMENT)
+			local before = car.CFrame
+			pool.step(5)
+			expect(car.CFrame).to.equal(before)
+		end)
+
+		it("rechaza sin crear nada lo que no cruza, los carriles que no existen y un cruce a ninguna parte", function()
+			local pool, parent = newPool()
+			for _, bad in
+				{
+					{ "Car", LEFT, RIGHT },
+					{ "Tank", LEFT, RIGHT },
+					{ "Dog", -1, RIGHT },
+					{ "Dog", LEFT, 5 },
+					{ "Dog", 1.5, RIGHT },
+					{ "Dog", 2, 2 },
+				}
+			do
+				expect(function()
+					pool.cross(bad[1], bad[2], bad[3], 100, SEGMENT)
+				end).to.throw()
+			end
+			expect(function()
+				pool.cross("Dog", LEFT, RIGHT, 100, "")
+			end).to.throw()
+			expect(#parent:GetChildren()).to.equal(0)
 		end)
 	end)
 

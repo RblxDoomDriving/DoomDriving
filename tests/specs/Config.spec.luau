@@ -22,6 +22,9 @@ return function()
 				{ "CAR", 8, 5, 14 },
 				{ "TRUCK", 10, 10, 30 },
 				{ "PEDESTRIAN", 2, 5, 2 },
+				{ "DOG", 2, 3, 4 },
+				{ "COW", 4, 5, 8 },
+				{ "BALL", 3, 3, 3 },
 			}
 			for _, dimensions in sizes do
 				expect(config[dimensions[1] .. "_WIDTH"]).to.equal(dimensions[2])
@@ -32,9 +35,13 @@ return function()
 
 		it("permite encajar todos los modelos en un carril y un tramo", function()
 			expect(config.TRUCK_WIDTH).to.equal(10)
-			for _, kind in { "CAR", "TRUCK", "PEDESTRIAN" } do
+			for _, kind in { "CAR", "TRUCK", "PEDESTRIAN", "DOG", "COW", "BALL" } do
 				expect(config[kind .. "_WIDTH"] <= config.LANE_WIDTH).to.equal(true)
 				expect(config[kind .. "_LENGTH"] < config.SEGMENT_LENGTH).to.equal(true)
+			end
+			-- Lo que cruza va de lado: también su largo debe caber en un carril.
+			for _, kind in { "PEDESTRIAN", "DOG", "COW", "BALL" } do
+				expect(config[kind .. "_LENGTH"] <= config.LANE_WIDTH).to.equal(true)
 			end
 			expect(config.CAR_WIDTH + 2 * config.LANE_MARGIN <= config.LANE_WIDTH).to.equal(true)
 			expect((config.LANE_WIDTH - config.TRUCK_WIDTH) / 2).to.equal(1)
@@ -43,7 +50,7 @@ return function()
 
 		it("mantiene hitboxes positivas tras quitar medio stud por cada lado", function()
 			expect(config.HITBOX_INSET).to.equal(0.5)
-			for _, kind in { "CAR", "TRUCK", "PEDESTRIAN" } do
+			for _, kind in { "CAR", "TRUCK", "PEDESTRIAN", "DOG", "COW", "BALL" } do
 				for _, axis in { "WIDTH", "HEIGHT", "LENGTH" } do
 					expect(config[kind .. "_" .. axis] - 2 * config.HITBOX_INSET > 0).to.equal(true)
 				end
@@ -71,6 +78,12 @@ return function()
 				end
 			end
 			expect(table.isfrozen(config.NEAR_MISS_KINDS)).to.equal(true)
+		end)
+
+		it("nada de lo que cruza da premio por pasar cerca, quede a la distancia que quede", function()
+			for _, kind in { "Pedestrian", "Dog", "Cow", "Ball" } do
+				expect(config.NEAR_MISS_KINDS[kind]).to.equal(false)
+			end
 		end)
 
 		it("mantiene una ventana de carretera coherente", function()

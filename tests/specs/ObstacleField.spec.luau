@@ -1,11 +1,12 @@
 local Source = script.Parent.Parent.Source
 
 local SETTINGS = {
-	sizes = { Car = Vector3.new(8, 5, 14), Truck = Vector3.new(10, 10, 30) },
+	sizes = { Car = Vector3.new(8, 5, 14), Truck = Vector3.new(10, 10, 30), Pedestrian = Vector3.new(2, 5, 2) },
 	laneX = { 12, 0, -12 },
 	laneWidth = 12,
 	roadY = 0.2,
 	recycleBehind = 60,
+	crossing = { warning = 1, speeds = { Pedestrian = 12 } },
 }
 
 -- Un mundo vacío y un campo de obstáculos sobre él. Con `world` se comparte el mundo de otro campo.
@@ -96,8 +97,26 @@ return function()
 			expect(#containers(world)[1]:GetChildren()).to.equal(1)
 		end)
 
-		it("spawn y update fallan si falta init", function()
+		it("hace cruzar con cross y step, sin repetir ObstacleId con los que están quietos", function()
+			local field, world = newField()
+			field.init()
+			local car = field.spawn("Car", 2, 100, "tramo")
+			local pedestrian = field.cross("Pedestrian", 0, 4, 200, "tramo")
+			expect(pedestrian.Parent).to.equal(containers(world)[1])
+			expect(pedestrian:GetAttribute("ObstacleId") ~= car:GetAttribute("ObstacleId")).to.equal(true)
+			field.step(1 + 2)
+			expect(pedestrian.CFrame.Position.X).to.be.near(0, 1e-3)
+			expect(pedestrian:GetAttribute("Lane")).to.equal(2)
+		end)
+
+		it("spawn, cross, step y update fallan si falta init", function()
 			local field = newField()
+			expect(function()
+				field.cross("Pedestrian", 0, 4, 100, "tramo")
+			end).to.throw("Falta llamar a Obstacles.init()")
+			expect(function()
+				field.step(1)
+			end).to.throw("Falta llamar a Obstacles.init()")
 			expect(function()
 				field.spawn("Car", 2, 100, "tramo")
 			end).to.throw()
