@@ -20,6 +20,9 @@
         "PhoneRules": {
           "$path": "../src/client/PhoneRules.luau"
         },
+        "LaneInputRules": {
+          "$path": "../src/client/LaneInputRules.luau"
+        },
         "ObstaclePatterns": {
           "$path": "../src/server/ObstaclePatterns.luau"
         },

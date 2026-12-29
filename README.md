@@ -95,7 +95,8 @@ Los scripts usan saltos de línea LF, definidos también en `.gitattributes`.
 - Que los mensajes `Checkpoint`, `Finish` y `Respawn` coincidan entre servidor y cliente.
 - El módulo real de checkpoints del build: orden, duplicados, tiempos mínimos,
   meta y continuación tras respawn mediante una secuencia de prueba.
-- Que cada `UIIcons.CLAVE` usada exista en `src/client/UIIcons.luau` y que `PHONE_BENCH` esté apagado.
+- Que cada `UIIcons.CLAVE` usada exista en `src/client/UIIcons.luau` y que `PHONE_BENCH` y
+  `LANE_INPUT_DEMO` estén apagados.
 
 Las comprobaciones de rutas y mensajes son estáticas y cubren los patrones actuales;
 si se adopta otro patrón, hay que ampliar las pruebas. No ejecutan `Race.start` ni
