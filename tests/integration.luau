@@ -124,15 +124,27 @@ for _, key in
 		"LANE_WIDTH",
 		"ROAD_Y",
 		"RECYCLE_BEHIND",
-		"CAR_WIDTH",
-		"CAR_HEIGHT",
-		"CAR_LENGTH",
-		"TRUCK_WIDTH",
-		"TRUCK_HEIGHT",
-		"TRUCK_LENGTH",
 	}
 do
 	check(obstaclesSource:find(`Config.{key}`, 1, true) ~= nil, `Obstacles debe usar Config.{key}`)
+end
+for kind in config.NEAR_MISS_KINDS do
+	local name = kind:upper()
+	local size = `{kind} = Vector3.new(Config.{name}_WIDTH, Config.{name}_HEIGHT, Config.{name}_LENGTH)`
+	check(obstaclesSource:find(size, 1, true) ~= nil, `Obstacles debe crear {kind} con sus medidas de Config`)
+end
+
+-- Lo que cruza la carretera avisa antes, tiene velocidad y no da premio por pasar cerca.
+local crossing = constants["src/server/"].Obstacles
+check(crossing.CROSS_WARNING > 0, "Lo que cruza debe avisar antes de salir a la calzada")
+for _, key in { "CROSS_WARNING", "CROSS_SPEED" } do
+	check(obstaclesSource:find(`Constants.Obstacles.{key}`, 1, true) ~= nil, `Obstacles debe usar {key}`)
+end
+for _, kind in { "Pedestrian", "Dog", "Cow", "Ball" } do
+	check((crossing.CROSS_SPEED[kind] or 0) > 0, `Falta la velocidad de cruce de {kind}`)
+end
+for kind in crossing.CROSS_SPEED do
+	check(config.NEAR_MISS_KINDS[kind] == false, `{kind} cruza la carretera: no puede dar casi-choque`)
 end
 
 for side, sections in constants do

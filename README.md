@@ -145,14 +145,16 @@ análisis estático de tipos ni pruebas de jugabilidad.
 
 ### Obstáculos
 
-`src/server/Obstacles.luau` crea coches y camiones provisionales en un carril y los
-puede reciclar al quedar atrás (con `update`, que el juego aún no llama). Las medidas salen de `Config`. La lógica está en `src/server/ObstaclePool.luau` y su ciclo de vida en `src/server/ObstacleField.luau`. Al dar a
+`src/server/Obstacles.luau` crea coches y camiones provisionales en un carril, hace cruzar a peatones, animales y
+objetos, y los puede reciclar al quedar atrás (con `update`, que el juego aún no llama). Las medidas salen de `Config`. La lógica está en `src/server/ObstaclePool.luau` y su ciclo de vida en `src/server/ObstacleField.luau`. Al dar a
 Play ya salen en la pista provisional: `Track` los coloca donde dice `src/server/TrackLayout.luau`.
 
 | Función | Qué hace |
 |---|---|
 | `init()` | Crea `Workspace.World.Obstacles` |
-| `spawn(kind, lane, z, segmentId)` | Coloca un `"Car"` o `"Truck"` en el carril 1, 2 o 3 de un tramo |
+| `spawn(kind, lane, z, segmentId)` | Coloca un obstáculo quieto en el carril 1, 2 o 3 de un tramo |
+| `cross(kind, from, to, z, segmentId)` | Hace cruzar a un `"Pedestrian"`, `"Dog"`, `"Cow"` o `"Ball"` de un carril a otro; 0 es el borde izquierdo y 4 el derecho. Avisa con un «!» antes de salir |
+| `step(dt)` | Avanza los cruces. Todavía no lo llama el juego, solo la [escena de prueba](tests/README.md#escena-de-prueba) |
 | `update(playerZ)` | Recicla los que quedaron atrás de esa distancia. Todavía no lo llama el juego: lo hará la carretera infinita |
 | `destroy()` | Lo quita todo |
 
@@ -194,7 +196,10 @@ continuación con un reloj reiniciado por el llamador. No prueba el respawn real
 `Race` ni simula física, `Touched`, replicación o servicios de Roblox.
 
 La suite `ObstaclePool` cubre los obstáculos: etiqueta y atributos, tamaño, que ninguna
-pieza se salga de su carril, y el reciclado con una distancia simulada. No prueba choques.
+pieza se salga de su carril, el reciclado con una distancia simulada y los cruces: aviso previo,
+que la caja y sus piezas se muevan juntas y que `Lane` siga al obstáculo. No prueba choques.
+
+La suite `Crossing` cubre el cálculo de un cruce: dónde está y qué carril ocupa en cada momento.
 
 La suite `ObstacleField` cubre el ciclo de vida: `init` y `destroy` repetidos, volver a empezar,
 reutilizar la carpeta que ya exista y que ningún `ObstacleId` se repita en el mismo mundo.

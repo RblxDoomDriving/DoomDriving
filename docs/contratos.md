@@ -42,9 +42,12 @@ hacia **+Z**.
 | Alto y largo del coche | 5 × 14 studs | `CAR_HEIGHT`, `CAR_LENGTH` |
 | Camión: ancho × alto × largo | 10 × 10 × 30 studs | `TRUCK_WIDTH`, `TRUCK_HEIGHT`, `TRUCK_LENGTH` |
 | Peatón: ancho × alto × largo | 2 × 5 × 2 studs | `PEDESTRIAN_WIDTH`, `PEDESTRIAN_HEIGHT`, `PEDESTRIAN_LENGTH` |
+| Perro: ancho × alto × largo | 2 × 3 × 4 studs | `DOG_WIDTH`, `DOG_HEIGHT`, `DOG_LENGTH` |
+| Vaca: ancho × alto × largo | 4 × 5 × 8 studs | `COW_WIDTH`, `COW_HEIGHT`, `COW_LENGTH` |
+| Pelota: ancho × alto × largo | 3 × 3 × 3 studs | `BALL_WIDTH`, `BALL_HEIGHT`, `BALL_LENGTH` |
 | Reducción de hitbox por cara | 0,5 stud | `HITBOX_INSET` |
 | Umbral de casi-choque | Menos de 6 studs | `NEAR_MISS_DISTANCE` |
-| Tipos que pueden generar casi-choque | `Car`, `Truck`; no `Pedestrian` | `NEAR_MISS_KINDS` |
+| Tipos que pueden generar casi-choque | `Car`, `Truck`; no lo que cruza (`Pedestrian`, `Dog`, `Cow`, `Ball`) | `NEAR_MISS_KINDS` |
 
 - **El carril 1 es el de la izquierda del conductor.** En Roblox, mirando hacia +Z la
   izquierda es **+X**, así que el carril 1 está en X = +12 y el 3 en X = −12. Usa siempre
@@ -64,7 +67,8 @@ hacia **+Z**.
 
 **Decisión DOO-27:** el coche avanzará hacia +Z por código. La carretera y los
 obstáculos permanecerán quietos salvo el recentrado común. El tráfico móvil es
-una mejora posterior (`OBSTACLES_STATIC = true`).
+una mejora posterior (`OBSTACLES_STATIC = true`). Peatones, animales y objetos sí
+cruzan, pero solo se mueven en X: ninguno avanza en Z (ver «Lo que cruza la carretera»).
 
 | Medida | Valor inicial | En `Config` |
 |---|---|---|
@@ -149,7 +153,7 @@ No etiquetar también sus hijos: una raíz equivale a un obstáculo.
 
 | Atributo en la raíz | Tipo y valores |
 |---|---|
-| `Kind` | string: `Car`, `Truck` o `Pedestrian` |
+| `Kind` | string: `Car`, `Truck`, `Pedestrian`, `Dog`, `Cow` o `Ball` |
 | `Lane` | entero de 1 a `Config.LANE_COUNT`; usa `LANE_X` |
 | `ObstacleId` | string no vacío, único por activación |
 | `SegmentId` | string del tramo vivo al que pertenece |
@@ -164,6 +168,27 @@ validará etiqueta, atributos, dimensiones y pertenencia a un tramo. Todos sus
 componentes serán inicialmente estáticos/anclados. Se colocan íntegramente dentro
 del carril y del tramo; al reciclar, se retiran etiqueta y referencias antes de
 reutilizar la raíz con nueva identidad.
+
+### Lo que cruza la carretera
+
+`Pedestrian`, `Dog`, `Cow` y `Ball` pueden cruzar de un carril a otro, o de borde a
+borde, con `Obstacles.cross`. Son obstáculos normales salvo en esto:
+
+- **Avisan antes.** Esperan en el sitio con un «!» encima `CROSS_WARNING` segundos y
+  luego cruzan a su velocidad (`CROSS_SPEED`); los dos valores están en
+  `src/server/Constants.luau`. Quien llama a `cross` elige el momento y una Z sin
+  otros obstáculos: no se comprueba.
+- **Salen del carril.** Esperan fuera de la calzada y al pasar de un carril a otro
+  pisan los dos. En Z sí caben enteros en su tramo.
+- **Solo cambia su X.** Al cruzar van de lado: su caja gira 90° y el largo queda en X.
+  El modelo da saltitos, pero la caja no se levanta del suelo.
+- **`Lane` se actualiza en cada paso** con la regla de «Carril durante la transición».
+  Fuera de la calzada vale el carril del borde más cercano: para saber si hay choque
+  se mide el contacto de hitboxes, no el carril.
+- El borde izquierdo cuenta como carril 0 (X = +24) y el derecho como 4 (X = −24),
+  **solo como origen o destino de un cruce**: `Lane` nunca vale 0 ni 4.
+- Al llegar se quedan quietos en el otro lado hasta que se reciclan.
+- Estilo caricaturesco, sin sangre y **sin premio**: ninguno genera `NearMiss`.
 
 **Hitbox:** caja orientada como la parte de referencia, mismo centro, dimensiones
 `parte.Size - (1, 1, 1)` studs: se resta `HITBOX_INSET` por cada cara opuesta.
@@ -183,7 +208,7 @@ carril contiguo al del coche en el instante de menor separación
 Cada obstáculo puede generar como máximo un casi-choque por partida; una colisión
 lo excluye. El servidor guarda esa identidad aunque la raíz se recicle.
 
-**Decisión de alcance:** solo `Car` y `Truck` generan `NearMiss`; `Pedestrian`
+**Decisión de alcance:** solo `Car` y `Truck` generan `NearMiss`; lo que cruza
 queda excluido, incluso durante un cambio de carril. No se descentran los
 obstáculos ni se aumenta el umbral para compensarlo. Con ambos centros en
 `LANE_X` de carriles contiguos, la separación lateral entre hitboxes es
@@ -198,8 +223,8 @@ por el servidor. En empate se elige el menor índice, no el carril de origen ni
 el destino solicitado por el cliente. Por ejemplo, X = +6 pertenece al carril 1
 y X = −6 al 2. Para `NearMiss` se guarda ese carril en el instante de separación
 mínima; si el mismo mínimo se alcanza varias veces, se toma la primera en orden
-temporal. Esta regla no cambia el atributo `Lane` del obstáculo ni sustituye
-la medición geométrica de separación o contacto.
+temporal. Esta regla no cambia el atributo `Lane` de los obstáculos quietos (el de
+lo que cruza sí la sigue) ni sustituye la medición geométrica de separación o contacto.
 
 ## Tabla de eventos de partida y móvil
 
