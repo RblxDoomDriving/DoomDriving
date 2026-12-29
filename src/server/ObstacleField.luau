@@ -9,11 +9,14 @@ export type Settings = {
 	laneWidth: number,
 	roadY: number,
 	recycleBehind: number,
+	crossing: { warning: number, speeds: { [string]: number } },
 }
 export type Field = {
 	init: () -> (),
 	start: () -> (),
 	spawn: (kind: string, lane: number, z: number, segmentId: string) -> Part,
+	cross: (kind: string, from: number, to: number, z: number, segmentId: string) -> Part,
+	step: (dt: number) -> (),
 	update: (playerZ: number) -> (),
 	destroy: () -> (),
 }
@@ -54,6 +57,7 @@ function ObstacleField.new(getWorld: () -> Instance, settings: Settings): Field
 				laneWidth = settings.laneWidth,
 				roadY = settings.roadY,
 				recycleBehind = settings.recycleBehind,
+				crossing = settings.crossing,
 				parent = container :: Instance,
 				nextId = function()
 					local id = ((world:GetAttribute(COUNTER) :: number?) or 0) + 1
@@ -65,9 +69,20 @@ function ObstacleField.new(getWorld: () -> Instance, settings: Settings): Field
 
 		start = function() end, -- los patrones de aparición van en otro ticket
 
-		-- kind: "Car" o "Truck". lane: 1 a 3. z: centro del obstáculo. segmentId: tramo vivo en el que cae entero.
+		-- Coloca un obstáculo quieto. lane: 1 a 3. z: centro del obstáculo. segmentId: tramo vivo en el que cae entero.
 		spawn = function(kind, lane, z, segmentId)
 			return active().spawn(kind, lane, z, segmentId)
+		end,
+
+		-- Hace cruzar a un "Pedestrian", "Dog", "Cow" o "Ball". from y to: carril 1 a 3, 0 para el borde izquierdo y
+		-- 4 para el derecho. Empieza avisando nada más llamar: quien llama elige el momento y un sitio sin obstáculos.
+		cross = function(kind, from, to, z, segmentId)
+			return active().cross(kind, from, to, z, segmentId)
+		end,
+
+		-- Mueve lo que está cruzando. dt: segundos desde la llamada anterior.
+		step = function(dt)
+			active().step(dt)
 		end,
 
 		-- Recicla los que quedaron atrás. playerZ: Z del jugador, real o simulada; con varios, la del último.

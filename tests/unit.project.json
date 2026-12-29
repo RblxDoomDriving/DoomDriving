@@ -29,17 +29,35 @@
         "UIIcons": {
           "$path": "../src/client/UIIcons.luau"
         },
+        "FakePlayer": {
+          "$path": "scene/server/FakePlayer.luau"
+        },
+        "SceneLayout": {
+          "$path": "scene/Layout.luau"
+        },
         "CheckpointRules": {
           "$path": "../src/server/CheckpointRules.luau"
         },
+        "PlayerProfile": {
+          "$path": "../src/shared/PlayerProfile.luau"
+        },
+        "PlayerProfileFake": {
+          "$path": "support/PlayerProfileFake.luau"
+        },
         "ObstaclePool": {
           "$path": "../src/server/ObstaclePool.luau"
+        },
+        "Crossing": {
+          "$path": "../src/server/Crossing.luau"
         },
         "ObstacleField": {
           "$path": "../src/server/ObstacleField.luau"
         },
         "TrackLayout": {
           "$path": "../src/server/TrackLayout.luau"
+        },
+        "RoadSegment": {
+          "$path": "../src/server/RoadSegment.luau"
         }
       },
       "Specs": {

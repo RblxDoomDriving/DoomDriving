@@ -35,18 +35,35 @@ local Config = {
 	PEDESTRIAN_WIDTH = 2,
 	PEDESTRIAN_HEIGHT = 5,
 	PEDESTRIAN_LENGTH = 2,
+	-- Animales y objetos que cruzan, como los peatones. El largo es hacia donde miran: al cruzar va en X.
+	DOG_WIDTH = 2,
+	DOG_HEIGHT = 3,
+	DOG_LENGTH = 4,
+	COW_WIDTH = 4,
+	COW_HEIGHT = 5,
+	COW_LENGTH = 8,
+	BALL_WIDTH = 3,
+	BALL_HEIGHT = 3,
+	BALL_LENGTH = 3,
 	LANE_MARGIN = 2, -- hueco mínimo entre el coche centrado y cada borde de su carril
 	HITBOX_INSET = 0.5, -- por cara: a cada dimensión de la parte se le resta 2 * HITBOX_INSET
 	NEAR_MISS_DISTANCE = 6, -- separación estrictamente menor entre cajas, solo carril contiguo
-	-- Los peatones centrados dejan 8 studs: no participan en NearMiss, ni durante transiciones.
-	NEAR_MISS_KINDS = table.freeze({ Car = true, Truck = true, Pedestrian = false }),
+	-- Lo que cruza no participa en NearMiss, ni durante transiciones: pasar cerca no debe dar premio.
+	NEAR_MISS_KINDS = table.freeze({
+		Car = true,
+		Truck = true,
+		Pedestrian = false,
+		Dog = false,
+		Cow = false,
+		Ball = false,
+	}),
 
 	-- Contrato futuro de carretera infinita (solo datos; no genera ni mueve nada)
 	SEGMENT_LENGTH = 120,
 	SPAWN_AHEAD = 400, -- cubrir como mínimo esta distancia por delante; completar el último tramo
 	RECYCLE_BEHIND = 60, -- reciclar cuando el FINAL del tramo esté más de esta distancia detrás
 	WORLD_RECENTER_DISTANCE = 20000, -- recentrar al superar este Z local, conservando distancia lógica
-	OBSTACLES_STATIC = true,
+	OBSTACLES_STATIC = true, -- ninguno avanza en Z; peatones, animales y objetos sí cruzan en X
 
 	-- Densidad de obstáculos según la distancia (src/shared/Difficulty); la velocidad usa SPEED_RAMP_DISTANCE
 	START_DENSITY = 0.2, -- de 0 (fácil) a 1 (difícil)

@@ -146,14 +146,16 @@ análisis estático de tipos ni pruebas de jugabilidad.
 
 ### Obstáculos
 
-`src/server/Obstacles.luau` crea coches y camiones provisionales en un carril y los
-puede reciclar al quedar atrás (con `update`, que el juego aún no llama). Las medidas salen de `Config`. La lógica está en `src/server/ObstaclePool.luau` y su ciclo de vida en `src/server/ObstacleField.luau`. Al dar a
+`src/server/Obstacles.luau` crea coches y camiones provisionales en un carril, hace cruzar a peatones, animales y
+objetos, y los puede reciclar al quedar atrás (con `update`, que el juego aún no llama). Las medidas salen de `Config`. La lógica está en `src/server/ObstaclePool.luau` y su ciclo de vida en `src/server/ObstacleField.luau`. Al dar a
 Play ya salen en la pista provisional: `Track` los coloca donde dice `src/server/TrackLayout.luau`.
 
 | Función | Qué hace |
 |---|---|
 | `init()` | Crea `Workspace.World.Obstacles` |
-| `spawn(kind, lane, z, segmentId)` | Coloca un `"Car"` o `"Truck"` en el carril 1, 2 o 3 de un tramo |
+| `spawn(kind, lane, z, segmentId)` | Coloca un obstáculo quieto en el carril 1, 2 o 3 de un tramo |
+| `cross(kind, from, to, z, segmentId)` | Hace cruzar a un `"Pedestrian"`, `"Dog"`, `"Cow"` o `"Ball"` de un carril a otro; 0 es el borde izquierdo y 4 el derecho. Avisa con un «!» antes de salir |
+| `step(dt)` | Avanza los cruces. Todavía no lo llama el juego, solo la [escena de prueba](tests/README.md#escena-de-prueba) |
 | `update(playerZ)` | Recicla los que quedaron atrás de esa distancia. Todavía no lo llama el juego: lo hará la carretera infinita |
 | `destroy()` | Lo quita todo |
 
@@ -177,6 +179,29 @@ Prueba manual en Studio, porque TestEZ no simula física ni servicios:
 5. En el servidor, borra `Workspace.Track` y ejecuta `require(game.ServerScriptService.Server.Track).build()`:
    no quedan obstáculos repetidos.
 
+### Tramo de carretera y niebla
+
+`src/server/RoadSegment.luau` construye un tramo con su suelo, sus dos bordes y las marcas
+entre carriles. Las medidas salen de `Config` (`ROAD_WIDTH`, `ROAD_Y`, `LANE_X`, `SEGMENT_LENGTH`, `SPAWN_AHEAD`).
+Un tema (`RoadSegment.THEMES`) cambia colores y materiales sin tocar las medidas.
+Todavía no lo usa el juego: lo llamará `Road` cuando genere la carretera infinita.
+
+La niebla la pone `RoadSegment.applyFog(Lighting, Config)`. Se cierra en `SPAWN_AHEAD`, que es
+hasta donde hay tramos garantizados, y el suelo de cada tramo llega a los lados hasta esa misma
+distancia. No va en `default.project.json` porque ahí cambiaría también la pista provisional de
+`Track`: la llamará `Road` cuando la sustituya.
+
+Prueba manual en Studio, porque TestEZ no dibuja nada:
+
+1. Pega esto en la barra de comandos y mira que salen cinco tramos seguidos, sin huecos:
+
+   ```lua
+   local S = require(game.ServerScriptService.Server.RoadSegment) local C = require(game.ReplicatedStorage.Shared.Config) S.applyFog(game.Lighting, C) for i = 0, 4 do S.build(C, workspace, i * C.SEGMENT_LENGTH, "prueba-" .. i) end
+   ```
+
+2. Colócate sobre el primero mirando hacia +Z: el final del último tramo no se ve, lo tapa la niebla.
+3. Borra el último tramo: desde el primero no se nota.
+
 ## TDD con TestEZ
 
 Las pruebas unitarias usan **TestEZ**, con una copia versionada y fijada en
@@ -195,7 +220,10 @@ continuación con un reloj reiniciado por el llamador. No prueba el respawn real
 `Race` ni simula física, `Touched`, replicación o servicios de Roblox.
 
 La suite `ObstaclePool` cubre los obstáculos: etiqueta y atributos, tamaño, que ninguna
-pieza se salga de su carril, y el reciclado con una distancia simulada. No prueba choques.
+pieza se salga de su carril, el reciclado con una distancia simulada y los cruces: aviso previo,
+que la caja y sus piezas se muevan juntas y que `Lane` siga al obstáculo. No prueba choques.
+
+La suite `Crossing` cubre el cálculo de un cruce: dónde está y qué carril ocupa en cada momento.
 
 La suite `ObstacleField` cubre el ciclo de vida: `init` y `destroy` repetidos, volver a empezar,
 reutilizar la carpeta que ya exista y que ningún `ObstacleId` se repita en el mismo mundo.

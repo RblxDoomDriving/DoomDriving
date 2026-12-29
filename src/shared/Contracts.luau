@@ -3,7 +3,7 @@
 -- ServerValidated declara una obligación FUTURA: no acredita validación implementada.
 -- Semántica, unidades y reglas completas: docs/contratos.md.
 export type Lane = number -- entero 1..Config.LANE_COUNT
-export type ObstacleKind = "Car" | "Truck" | "Pedestrian"
+export type ObstacleKind = "Car" | "Truck" | "Pedestrian" | "Dog" | "Cow" | "Ball"
 export type RunEndReason = "Collision" | "Quit"
 export type RunContext = {
 	runId: string,
@@ -164,7 +164,7 @@ return table.freeze({
 	Obstacle = table.freeze({
 		Tag = "Obstacle",
 		Attributes = table.freeze({
-			Kind = "Car|Truck|Pedestrian",
+			Kind = "Car|Truck|Pedestrian|Dog|Cow|Ball",
 			Lane = "integer:1..Config.LANE_COUNT",
 			ObstacleId = "string",
 			SegmentId = "string",
